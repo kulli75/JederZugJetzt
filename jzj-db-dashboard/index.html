@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Jeder Zug. Jetzt.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Jeder Zug. Jetzt. – Züge unterwegs (RE1)</title>
+<title>Jeder Zug. Jetzt. – Züge unterwegs</title>
 <!-- ArcGIS Maps SDK for JavaScript 5.2 (CDN). Status: VORSCHLAG. Esri-Skill stand nicht zur Verfuegung, vor Demo pruefen. -->
 <link rel="stylesheet" href="https://js.arcgis.com/5.2/esri/themes/dark/main.css">
 <script type="module" src="https://js.arcgis.com/5.2/"></script>
@@ -140,7 +140,7 @@
 </head>
 <body>
 <header>
-  <h1>Jeder Zug. <b>Jetzt.</b> · RE1 – Züge unterwegs</h1>
+  <h1>Jeder Zug. <b>Jetzt.</b> · Züge unterwegs</h1>
   <div class="live"><span id="status">Quelle: Momentaufnahme</span><button id="liveBtn">Live-Stream verbinden (SSO)</button><button id="assiBtn" class="thema" title="Fragen zu Verspätungen">Assistent</button><button id="themaBtn" class="thema" title="Darstellung wechseln">Darstellung: Dunkel</button></div>
   <div class="stand">Datenstand <span id="stand">–</span></div>
 </header>
@@ -223,7 +223,7 @@
   const zuege = new window.Map();
   let quelle = "snapshot", gewaehlt = null, dirty = true;
 
-  const snapshotLayer = new GraphicsLayer({ title: "RE1 Züge unterwegs (Momentaufnahme)" });
+  const snapshotLayer = new GraphicsLayer({ title: "Züge unterwegs (Momentaufnahme)" });
   for (const f of F) {
     const a = attr(f), p = { type: "point", longitude: f.geometry.coordinates[0], latitude: f.geometry.coordinates[1] };
     zuege.set(a.trip_id, { key: a.trip_id, nr: a.zug_nr, nrq: a.zug_nr_quelle, delay: a.verspaetung_s, von: a.von, nach: a.nach, next: a.naechster_halt,
@@ -261,7 +261,7 @@
 
   const warnLayer = new GraphicsLayer({ title: "Warnungen (DWD, NINA)" });
   // RE1-Linienweg aus dem VRS-Fahrplan (shapes.txt, ohne Anmeldung sichtbar); das ganze DB-Netz kommt nach der Anmeldung dazu
-  const re1Layer = new GraphicsLayer({ title: "RE1-Linienweg (VRS-Fahrplan)" });
+  const re1Layer = new GraphicsLayer({ title: "Linienweg (VRS-Fahrplan)" });
   function zeichneRe1() { re1Layer.removeAll(); for (const l of (window.JZJ_NETZ?.linien || [])) re1Layer.add(new Graphic({ geometry: { type: "polyline", paths: [l.path] }, symbol: { type: "simple-line", color: TH().netz, width: 2 } })); }
   zeichneRe1();
   const viewEl = $("karte");
@@ -278,7 +278,7 @@
   };
   function popupGraphic(z) {
     return new Graphic({ geometry: z.geom, popupTemplate, attributes: { nr: z.nr, nrq: z.nrq || "VRS-trip_id-Präfix, unbestätigt", vtext: vtext(z.delay),
-      linie: z.linie || "RE1", strecke: z.von ? `${z.von} → ${z.nach}` : `→ ${z.nach ?? "?"}`, next: z.next ?? "–", last: z.last ?? "–",
+      linie: z.linie || "–", strecke: z.von ? `${z.von} → ${z.nach}` : `→ ${z.nach ?? "?"}`, next: z.next ?? "–", last: z.last ?? "–",
       status: z.status ?? "–", stand: z.stand ?? "–", art: z.art ?? "–" } });
   }
   function zeigePopup(z) { /* Popup entfernt (Wunsch jego) */ }
@@ -291,7 +291,7 @@
   let folgeKey = null;
   function starteFolgen(key) {
     folgeKey = key; const z = zuege.get(key);
-    $("folgeText").textContent = `Folge Zug ${z?.nr ?? ""} (${z?.linie ?? "RE1"}) ${quelle === "live" ? "– Karte folgt der Position" : "– Momentaufnahme, keine Bewegung"}`;
+    $("folgeText").textContent = `Folge Zug ${z?.nr ?? ""} (${z?.linie ?? "–"}) ${quelle === "live" ? "– Karte folgt der Position" : "– Momentaufnahme, keine Bewegung"}`;
     $("folgeBar").hidden = false;
   }
   function stoppeFolgen() { folgeKey = null; $("folgeBar").hidden = true; }
@@ -566,7 +566,7 @@
   const nameKurz = (n) => kurz(n);
   function analyse(z) {
     const hs = (HALTE[z.key] || []).filter((h) => h.delay != null);
-    const zeilen = [`Zug ${z.nr} (${z.linie || "RE1"}) ${kurz(z.von || "")}${z.von ? " → " : "→ "}${kurz(z.nach)}: aktuell ${vtext(z.delay)}.`];
+    const zeilen = [`Zug ${z.nr} (${z.linie || "–"}) ${kurz(z.von || "")}${z.von ? " → " : "→ "}${kurz(z.nach)}: aktuell ${vtext(z.delay)}.`];
     if (!hs.length) { zeilen.push("Für diesen Zug liegt keine Verspätung je Halt vor, ich kann den Verlauf nicht nachvollziehen."); return zeilen; }
     const start = hs[0];
     if (start.delay >= 180) zeilen.push(`Die Verspätung bestand schon beim Start: ${nameKurz(start.name)} ${min1(start.delay)} (Plan ${start.soll}, erwartet ${start.erwartet}). Das spricht für eine Verspätung, die der Zug schon mitbrachte (z. B. vom Vorlauf des Umlaufs). Das ist eine Vermutung aus dem Verlauf, die Daten nennen keinen Grund.`);
@@ -654,7 +654,7 @@
   $("assiForm").addEventListener("submit", (e) => { e.preventDefault(); const v = $("assiIn").value.trim(); if (v) { $("assiIn").value = ""; frage(v); } });
   $("assiChips").innerHTML = ["Warum ist der gewählte Zug verspätet?", "Wo entsteht die größte Verspätung?", "Gibt es Warnungen?", "Wie ist die Lage?"].map((c) => `<button type="button">${c}</button>`).join("");
   $("assiChips").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) frage(b.textContent); });
-  $("assiBtn").addEventListener("click", () => { const p = $("assi"); p.hidden = !p.hidden; if (!p.hidden && !log.children.length) nachricht("Hallo, ich beantworte Fragen zu den Verspätungen der RE1 aus den geladenen Daten. Ursachen nenne ich nur, wenn die Daten etwas hergeben, und dann als Vermutung.", "a"); });
+  $("assiBtn").addEventListener("click", () => { const p = $("assi"); p.hidden = !p.hidden; if (!p.hidden && !log.children.length) nachricht("Hallo, ich beantworte Fragen zu den Verspätungen der Züge aus den geladenen Daten. Ursachen nenne ich nur, wenn die Daten etwas hergeben, und dann als Vermutung.", "a"); });
   $("assiZu").addEventListener("click", () => { $("assi").hidden = true; });
 
   // ---- Live: Anmeldung per SSO (OAuth 2.0), Velocity Stream Layer ----
