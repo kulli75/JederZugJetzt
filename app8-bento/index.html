@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#10192B" />
+  <title>Jeder Zug. Jetzt. – Bento</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,700;12..96,800&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="bento.css" />
+  <script src="config.js"></script>
+  <script type="module" src="https://js.arcgis.com/5.2/"></script>
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="logo mono">JEDER ZUG<span>.</span> JETZT<span>.</span> <small>BENTO</small></div>
+    <div class="top-r">
+      <span id="modusPill" class="pill live" hidden><i></i><b>LIVE</b></span>
+      <button id="loginBtn" class="btn" type="button" hidden>Abmelden</button>
+    </div>
+  </header>
+
+  <main class="grid" id="grid">
+    <article class="tile t-hero" id="t-lage">
+      <p class="mono k">Pünktlichkeit · unter <span id="heroSchwelle">3</span> min</p>
+      <div class="bigq" aria-live="polite"><span id="heroZahl">–</span><i>%</i></div>
+      <p class="lede">der Züge sind gerade pünktlich – gezählt über <b id="heroN">–</b> Züge mit Echtzeitwert.</p>
+      <p class="mono stand" id="heroStand"></p>
+    </article>
+
+    <article class="tile t-sm"><p class="mono k">Ø Verspätung</p><b class="num" id="sAvg">–</b><small>zu frühe Züge eingerechnet</small></article>
+    <article class="tile t-sm t-warn"><p class="mono k">Spitze</p><b class="num" id="sMax">–</b><small id="sMaxSub"></small></article>
+    <article class="tile t-sm"><p class="mono k">Datenqualität</p><b class="num" id="sFp">–</b><small>Züge ohne belastbaren Verspätungswert (u. a. nur Fahrplan) · nicht gezählt</small><small id="sFrisch" class="frisch"></small></article>
+    <article class="tile t-mix"><p class="mono k">Zugart <small>abgeleitet aus Liniennamen (Vorschlag)</small></p><div class="mixbar" id="mixBar"></div><ul class="mixleg" id="mixLeg"></ul></article>
+
+    <article class="tile t-map" id="t-karte">
+      <div class="map-head"><p class="mono k">Karte · Positionen berechnet, keine GPS-Messung</p><button id="reset" class="chip" type="button" hidden><span id="resetText"></span> <b aria-hidden="true">✕</b><span class="sr">Auswahl zurücksetzen</span></button></div>
+      <div class="map-box"><arcgis-map id="karte" aria-label="Karte der Züge (berechnete Positionen)"></arcgis-map>
+        <aside id="zugInfo" class="zinfo" hidden aria-live="polite"><button id="zugX" class="x" type="button" aria-label="Schließen">✕</button><p class="mono k" id="zugKlasse"></p><h3 id="zugTitel"></h3><p class="zd" id="zugDelay"></p><p class="zs" id="zugHalt"></p><p class="mono small" id="zugStand"></p></aside>
+        <div class="maplegend mono"><span><i class="c-ok"></i>pünktlich</span><span><i class="c-leicht"></i>leicht</span><span><i class="c-stark"></i>stark</span><span><i class="c-fp"></i>nur Fahrplan</span></div>
+      </div>
+    </article>
+
+    <article class="tile t-donut"><p class="mono k">Verteilung</p>
+      <div class="donutwrap"><svg viewBox="0 0 140 140" class="donut" role="img" aria-label="Verteilung pünktlich, leicht, stark verspätet"><circle class="bg" cx="70" cy="70" r="52" /><circle class="a ok" id="dOk" cx="70" cy="70" r="52" /><circle class="a leicht" id="dLeicht" cx="70" cy="70" r="52" /><circle class="a stark" id="dStark" cx="70" cy="70" r="52" /></svg>
+        <div class="dc"><b id="dN">–</b><span>Züge</span></div></div>
+      <ul class="legend"><li><i class="c-ok"></i><b id="nOk">–</b><span>pünktlich <small id="lOk"></small></span></li><li><i class="c-leicht"></i><b id="nLeicht">–</b><span>leicht <small id="lLeicht"></small></span></li><li><i class="c-stark"></i><b id="nStark">–</b><span>stark <small id="lStark"></small></span></li></ul>
+    </article>
+
+    <article class="tile t-hist"><p class="mono k">Verspätungen in Klassen <small>Minuten · Tippen markiert auf der Karte</small></p><div class="hist" id="hist" role="group" aria-label="Histogramm der Verspätungen"></div></article>
+
+    <article class="tile t-list" id="t-hotspots"><p class="mono k">Hotspots <small>Abschnitt · mind. 2 Züge</small></p><ol class="list" id="hotspots"></ol></article>
+
+    <article class="tile t-list" id="t-linien"><p class="mono k">Linien <small id="linienHinweis"></small></p>
+      <div class="seg" role="tablist"><button role="tab" id="tabWorst" aria-selected="true" type="button">Größte Verspätung</button><button role="tab" id="tabBest" aria-selected="false" type="button">Pünktlichste</button></div>
+      <ol class="list" id="linien"></ol></article>
+
+    <article class="tile t-ki" id="t-ki"><p class="mono k">Frag die Lage <small>Esri-KI-Assistent (Beta)</small></p><div class="ki" id="kiHost"><p class="mono" style="padding:16px">Assistent lädt …</p></div><p class="hint mono" id="kiHinweis"></p></article>
+
+    <article class="tile t-rules"><p class="mono k">Regeln der Zahlen</p>
+      <ul><li><b>Berechnet, nicht gemessen.</b> Positionen aus Fahrplan und Echtzeitprognose, keine GPS-Messung.</li><li><b>Zahlen aus Daten.</b> Feste Berechnungen, die KI formuliert nur.</li><li><b>Datenstand sichtbar</b>, Daten älter als 15 min gelten als veraltet.</li><li><b>Ursachen nur als Vermutung.</b></li><li><b>Unsicher bleibt unsicher</b> (Qualität C: grau, nicht gezählt).</li><li><b>Schwellen (Vorschlag):</b> pünktlich unter <span id="rS0">3</span> min · stark ab <span id="rS1">6</span> min.</li></ul>
+      <p class="mono quelle" id="quelle"></p></article>
+  </main>
+
+  <nav class="dock" aria-label="Bereiche"><a href="#t-lage">Lage</a><a href="#t-karte">Karte</a><a href="#t-hotspots">Listen</a><a href="#t-ki">KI ✦</a></nav>
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <div id="gate" class="gate" role="dialog" aria-modal="true" aria-labelledby="gateT">
+    <div class="gate-card tile">
+      <p class="mono k">Anmeldung erforderlich</p>
+      <h2 id="gateT">Jeder Zug. Jetzt.</h2>
+      <p id="gateText" class="sub">Daten werden vorbereitet …</p>
+      <div id="gateBtns" class="gate-btns"></div>
+    </div>
+  </div>
+</body>
+</html>

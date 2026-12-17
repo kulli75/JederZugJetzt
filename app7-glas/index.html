@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#10192B" />
+  <title>Jeder Zug. Jetzt. – Glas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="glas.css" />
+  <script src="config.js"></script>
+  <script type="module" src="https://js.arcgis.com/5.2/"></script>
+  <script type="module" src="js/main.js"></script>
+</head>
+<body data-tab="lage" data-snap="peek">
+  <arcgis-map id="karte" aria-label="Karte der Züge (berechnete Positionen)"></arcgis-map>
+  <div class="vignette" aria-hidden="true"></div>
+
+  <header class="top">
+    <div class="logo mono">JEDER ZUG<span>.</span> JETZT<span>.</span> <small>GLAS</small></div>
+    <div class="top-r">
+      <span id="modusPill" class="pill live" hidden><i></i><b>LIVE</b></span>
+      <button id="loginBtn" class="btn" type="button" hidden>Abmelden</button>
+    </div>
+  </header>
+
+  <button id="auswahl" class="chip-sel" type="button" hidden><span id="auswahlText"></span><b aria-hidden="true">✕</b><span class="sr">Auswahl zurücksetzen</span></button>
+
+  <!-- Panel: Desktop = schwebende Glas-Karten links, Mobil = ziehbares Bottom-Sheet -->
+  <aside id="panel" class="panel" aria-label="Lage">
+    <div id="handle" class="handle" aria-hidden="true"><i></i></div>
+    <nav class="tabs" role="tablist" aria-label="Bereiche">
+      <button role="tab" data-t="lage" aria-selected="true" type="button">Lage</button>
+      <button role="tab" data-t="hotspots" aria-selected="false" type="button">Hotspots</button>
+      <button role="tab" data-t="linien" aria-selected="false" type="button">Linien</button>
+      <button role="tab" data-t="ki" aria-selected="false" type="button">KI ✦</button>
+    </nav>
+    <div class="cards">
+      <section class="card hero" data-tab="lage">
+        <div class="ring" role="img" aria-label="Pünktlichkeitsquote">
+          <svg viewBox="0 0 140 140" aria-hidden="true"><circle class="bg" cx="70" cy="70" r="58" /><circle class="fg" id="ringFg" cx="70" cy="70" r="58" /></svg>
+          <div class="ring-n"><b id="heroZahl">–</b><span>%</span></div>
+        </div>
+        <div class="hero-t">
+          <p class="mono k">PÜNKTLICH · UNTER <span id="heroSchwelle">3</span> MIN</p>
+          <p class="big"><b id="heroN">–</b> Züge mit Echtzeitwert</p>
+          <p class="mono stand" id="heroStand"></p>
+        </div>
+      </section>
+
+      <section class="card" data-tab="lage">
+        <h3 class="mono">Verteilung</h3>
+        <div class="bar" id="bar" role="img" aria-label="Verteilung pünktlich, leicht, stark verspätet"><i class="b-ok"></i><i class="b-leicht"></i><i class="b-stark"></i></div>
+        <ul class="legend">
+          <li><i class="c-ok"></i><b id="nOk">–</b><span>pünktlich<small id="lOk"></small></span></li>
+          <li><i class="c-leicht"></i><b id="nLeicht">–</b><span>leicht<small id="lLeicht"></small></span></li>
+          <li><i class="c-stark"></i><b id="nStark">–</b><span>stark<small id="lStark"></small></span></li>
+        </ul>
+        <div class="mini3">
+          <div><p class="mono">Ø VERSPÄTUNG</p><b id="sAvg">–</b></div>
+          <div><p class="mono">SPITZE</p><b id="sMax">–</b><small id="sMaxSub"></small></div>
+          <div><p class="mono">UNSICHER</p><b id="sFp">–</b><small>ohne Wert, nicht gezählt</small></div>
+        </div>
+      </section>
+
+      <section class="card" data-tab="hotspots">
+        <h3 class="mono">Hotspots <small>Abschnitt · mind. 2 Züge</small></h3>
+        <ol class="list" id="hotspots"></ol>
+      </section>
+
+      <section class="card" data-tab="linien">
+        <h3 class="mono">Linien <small id="linienHinweis"></small></h3>
+        <div class="seg" role="tablist"><button role="tab" id="tabWorst" aria-selected="true" type="button">Größte Verspätung</button><button role="tab" id="tabBest" aria-selected="false" type="button">Pünktlichste</button></div>
+        <ol class="list" id="linien"></ol>
+      </section>
+
+      <section class="card rules" data-tab="lage">
+        <h3 class="mono">Regeln der Zahlen</h3>
+        <p>Positionen sind <b>berechnet</b>, keine GPS-Messung. Kennzahlen sind feste Berechnungen, die KI formuliert nur. Pünktlich unter <span id="rS0">3</span> min, stark ab <span id="rS1">6</span> min (Vorschlag). Grauer Ring = nur Fahrplan, nicht gezählt.</p>
+        <p class="mono quelle" id="quelle"></p>
+      </section>
+
+      <section class="card ki-card" id="kiCard" data-tab="ki">
+        <h3 class="mono">Frag die Lage <small>Esri-KI-Assistent (Beta)</small><button id="kiClose" class="x" type="button" aria-label="KI-Karte schließen">✕</button></h3>
+        <div class="ki" id="kiHost"><p class="mono" style="padding:16px">Assistent lädt …</p></div>
+        <p class="hint mono" id="kiHinweis"></p>
+      </section>
+    </div>
+  </aside>
+
+  <button id="kiFab" class="fab" type="button" aria-expanded="false" aria-controls="kiCard">✦ Frag die Lage</button>
+
+  <!-- Zug-Karte (Klick auf einen Zug) -->
+  <aside id="zugKarte" class="zug glass" hidden aria-live="polite">
+    <button id="zugX" class="x" type="button" aria-label="Zugkarte schließen">✕</button>
+    <p class="mono k" id="zugKlasse"></p>
+    <h3 id="zugTitel"></h3>
+    <p class="delay" id="zugDelay"></p>
+    <dl>
+      <dt>Letzter Halt</dt><dd id="zugVon"></dd>
+      <dt>Nächster Halt</dt><dd id="zugNach"></dd>
+      <dt>Qualität</dt><dd id="zugQ"></dd>
+    </dl>
+    <p class="mono small" id="zugStand"></p>
+    <p class="mono small">Position berechnet, keine GPS-Messung.</p>
+  </aside>
+
+  <div class="ticker" id="ticker" aria-hidden="true"><div class="ticker-track mono" id="tickerTrack"></div></div>
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <div id="gate" class="gate" role="dialog" aria-modal="true" aria-labelledby="gateT">
+    <div class="gate-card glass">
+      <p class="mono k">Anmeldung erforderlich</p>
+      <h2 id="gateT">Jeder Zug. Jetzt.</h2>
+      <p id="gateText" class="sub">Daten werden vorbereitet …</p>
+      <div id="gateBtns" class="gate-btns"></div>
+    </div>
+  </div>
+</body>
+</html>
