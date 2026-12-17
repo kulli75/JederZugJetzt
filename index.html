@@ -29,13 +29,14 @@
     { t: "Dashboard", b: "Kacheln und Diagramme: Pünktlichkeit, Linien, Abschnitte, Zugstatus, Zugtypen. Ohne Karte.", port: 5174, pfad: "app4-dashboard/", tag: "App 4" },
     { t: "Leitstand", b: "Karte mit Navigationsleiste, Suche nach Ort, Linie oder Zugnummer, Meldungen und Zugstatus.", port: 5175, pfad: "app5-leitstand/", tag: "App 5" },
     { t: "Lagezentrum", b: "Karte mit Zugliste, Zugdetails, Pünktlichkeit nach Linien, Abschnitten und KI-Assistent.", port: 5176, pfad: "app2-lagezentrum/", tag: "App 2" },
-    { t: "Lagebild (Experience Builder)", b: "Lagebild-App von lome, gehostet in einem eigenen Repository (externer Link, öffnet in neuem Tab).", port: null, extern: "https://lmaem.github.io/hackathon-jeder-zug-jetzt-app/", tag: "App 6" },
+    { t: "Lagebild (Experience Builder)", b: "Lagebild-App von lome, gehostet in einem eigenen Repository (externer Link).", port: null, extern: "https://lmaem.github.io/hackathon-jeder-zug-jetzt-app/", tag: "App 6" },
+    { t: "Pulse – Story-Lagebild", b: "Scroll-Story mit Pünktlichkeitsquote, Hotspots, Linien-Ranking und Esri-KI-Assistent „Frag die Lage“. Mobil-first. Ohne Anmeldung Demo (Replay), live nach SSO.", port: 5173, pfad: "app6-pulse/", tag: "App 7" },
   ];
   const r = document.getElementById("raster");
   const lokal = ["localhost", "127.0.0.1"].includes(location.hostname); // lokal: je App ein Port, gehostet: Unterordner
   apps.forEach((a) => {
     const url = a.extern ? a.extern : lokal && a.port ?`http://localhost:${a.port}/` : new URL(a.pfad, location.href).href, l = document.createElement("a"); l.className = "karte"; l.href = url;
-    if (a.extern) { l.target = "_blank"; l.rel = "noopener"; }
+    l.target = "_blank"; l.rel = "noopener";   // alle Apps immer in neuem Tab
     const tag = document.createElement("span"); tag.className = "tag"; tag.textContent = a.tag;
     const h = document.createElement("h2"); h.textContent = a.t; const p = document.createElement("p"); p.textContent = a.b;
     const u = document.createElement("span"); u.className = "url"; u.textContent = url;
