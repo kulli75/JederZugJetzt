@@ -1,0 +1,721 @@
+﻿<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#10192B">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Jeder Zug. Jetzt.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Jeder Zug. Jetzt. – Züge unterwegs (RE1)</title>
+<!-- ArcGIS Maps SDK for JavaScript 5.2 (CDN). Status: VORSCHLAG. Esri-Skill stand nicht zur Verfuegung, vor Demo pruefen. -->
+<link rel="stylesheet" href="https://js.arcgis.com/5.2/esri/themes/dark/main.css">
+<script type="module" src="https://js.arcgis.com/5.2/"></script>
+<script src="zuege.js"></script>
+<script src="nummern.js"></script>
+<script src="gleise.js"></script>
+<script src="halte.js"></script>
+<script src="umstiege.js"></script>
+<script src="baustellen.js"></script>
+
+<script src="netz.js"></script>
+<script src="warnungen.js"></script>
+<style>
+  :root { --navy:#10192B; --blau:#14233C; --akzent:#F2A541; --glow:#FFB75A; --netz:#79B8FF; --sek:#DDE6F5; --rand:rgba(121,184,255,.25); }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: var(--navy); color: #fff; font-family: "Segoe UI", system-ui, sans-serif; }
+  body { display: grid; grid-template-rows: auto auto 1fr auto; }
+  header { padding: 12px 18px; display: flex; justify-content: space-between; align-items: baseline; }
+  header h1 { margin: 0; font-size: 22px; } header h1 b { color: var(--akzent); }
+  header .stand { color: var(--akzent); font-weight: 600; font-size: 15px; }
+  .hinweis { background: #2a2418; border-top: 1px solid var(--akzent); border-bottom: 1px solid var(--akzent); color: var(--sek); font-size: 12.5px; padding: 6px 18px; }
+  main { display: grid; grid-template-columns: 340px 1fr; gap: 12px; padding: 12px 18px; min-height: 0; }
+  .panel { background: var(--blau); border: 1px solid var(--rand); border-radius: 8px; min-height: 0; display: flex; flex-direction: column; }
+  .panel h2 { margin: 0; padding: 12px 14px 6px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--netz); }
+  .kpi { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 6px 14px 10px; }
+  .kpi div { background: var(--navy); border-radius: 6px; padding: 6px 8px; font-size: 11px; color: var(--sek); }
+  .kpi b { display: block; font-size: 20px; color: var(--glow); }
+  #liste { overflow: auto; padding: 0 8px 8px; }
+  .zug { display: grid; grid-template-columns: 12px 1fr auto; gap: 10px; align-items: center; padding: 9px 8px; border-radius: 6px; cursor: pointer; border: 1px solid transparent; }
+  .zug:hover { background: rgba(121,184,255,.08); } .zug.aktiv { border-color: var(--akzent); background: rgba(242,165,65,.1); }
+  .chip { width: 11px; height: 11px; border-radius: 50%; }
+  .nr { font-weight: 700; } .sub { font-size: 12px; color: var(--sek); } .d { font-weight: 700; }
+  .kartenbox { border-radius: 8px; overflow: hidden; border: 1px solid var(--rand); min-height: 300px; }
+  arcgis-map { height: 100%; width: 100%; }
+  footer { padding: 6px 18px 10px; font-size: 11.5px; color: var(--sek); opacity: .85; }
+  .live { display: flex; gap: 10px; align-items: center; font-size: 12.5px; color: var(--sek); }
+  .live button { background: var(--akzent); color: #10192B; border: 0; border-radius: 6px; padding: 6px 12px; font-weight: 700; cursor: pointer; }
+  .live button:disabled { opacity: .5; cursor: default; }
+  #liste { flex: 1 1 auto; }
+  .sw { float: right; font-size: 11px; text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--sek); cursor: pointer; }
+  .warn[hidden] { display: none; }
+  .bauk { position: absolute; left: 10px; bottom: 34px; width: 340px; max-height: 42%; z-index: 5; display: flex; flex-direction: column; background: var(--blau); border: 1px solid var(--rand); border-top: 3px solid #F28C00; border-radius: 8px; box-shadow: 0 4px 18px rgba(0,0,0,.4); font-size: 12.5px; color: var(--sek); }
+  .bauk[hidden] { display: none; } .bauk header { padding: 8px 12px 6px; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 700; color: var(--netz); text-transform: uppercase; letter-spacing: .04em; font-size: 11.5px; }
+  .bauk .sw { float: none; white-space: nowrap; } #bauliste { overflow: auto; padding-bottom: 6px; } #bauliste .stand { padding: 0 12px 6px; font-size: 11px; }
+  .warn { border-top: 1px solid var(--rand); max-height: 22%; overflow: auto; padding-bottom: 8px; }
+  .umstk { position: absolute; right: 10px; top: 52px; width: 330px; max-height: 58%; z-index: 5; display: flex; flex-direction: column; background: var(--blau); border: 1px solid var(--rand); border-top: 3px solid var(--akzent); border-radius: 8px; box-shadow: 0 4px 18px rgba(0,0,0,.4); font-size: 12.5px; color: var(--sek); }
+  .umstk[hidden] { display: none; } .umstk header { padding: 8px 12px 6px; display: flex; justify-content: space-between; align-items: center; font-weight: 700; color: var(--netz); text-transform: uppercase; letter-spacing: .05em; font-size: 12px; }
+  body.db .umstk header { background: transparent; color: #646973; } .umstk header button { background: transparent; border: 0; color: inherit; font-size: 18px; cursor: pointer; }
+  #umstListe { overflow: auto; padding-bottom: 6px; } #umstListe .stand { padding: 2px 12px 6px; font-size: 11.5px; }
+  .ui { display: grid; grid-template-columns: 46px 1fr auto; gap: 8px; margin: 0; padding: 5px 12px; align-items: center; border-top: 1px solid var(--rand); }
+  .ui .zt { font-weight: 700; color: var(--glow); font-size: 14px; } body.db .ui .zt { color: #282D37; } .ui .u { font-size: 11.5px; color: var(--sek); }
+  .ui .bd { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px; color: #fff; white-space: nowrap; }
+  .warn h2 { padding-top: 8px; } .warn .stand { color: var(--sek); font-size: 11.5px; padding: 0 14px 4px; font-weight: 400; }
+  .wi { display: grid; grid-template-columns: 5px 1fr; gap: 8px; margin: 4px 10px; padding: 6px 8px; border-radius: 6px; cursor: pointer; background: var(--navy); }
+  .wi:hover { outline: 1px solid var(--rand); } .wi .t { font-weight: 600; font-size: 13px; } .wi .u { font-size: 11.5px; color: var(--sek); }
+  .artwahl { display: flex; gap: 6px; padding: 0 14px 8px; flex-wrap: wrap; } .artwahl button { background: var(--navy); color: var(--sek); border: 1px solid var(--rand); border-radius: 12px; padding: 3px 10px; font-size: 11.5px; cursor: pointer; } .artwahl button.an { background: var(--akzent); color: #fff; border-color: var(--akzent); } body:not(.db) .artwahl button.an { color: #10192B; }
+  .leer { padding: 14px; color: var(--sek); }
+  .kartenbox { position: relative; } .folgebar { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 5; background: var(--blau); color: var(--sek); border: 1px solid var(--akzent); border-radius: 18px; padding: 5px 6px 5px 14px; font-size: 12.5px; display: flex; gap: 10px; align-items: center; box-shadow: 0 2px 10px rgba(0,0,0,.3); }
+  .assi { position: absolute; right: 10px; bottom: 28px; width: 360px; height: 420px; max-height: 80%; z-index: 6; display: flex; flex-direction: column; background: var(--blau); border: 1px solid var(--akzent); border-radius: 10px; box-shadow: 0 4px 18px rgba(0,0,0,.4); }
+  .assi[hidden] { display: none; } .assi header { padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; font-weight: 700; border-bottom: 1px solid var(--rand); color: var(--sek); }
+  body.db .assi header { background: transparent; color: #282D37; } .assi header button { background: transparent; border: 0; color: inherit; font-size: 18px; cursor: pointer; }
+  #assiLog { flex: 1; overflow: auto; padding: 8px 10px; font-size: 12.5px; line-height: 1.45; }
+  .msg { margin: 6px 0; padding: 7px 9px; border-radius: 8px; max-width: 92%; white-space: pre-wrap; } .msg.u { background: var(--akzent); color: #fff; margin-left: auto; } body:not(.db) .msg.u { color: #10192B; }
+  .msg.a { background: var(--navy); color: var(--sek); } .msg small { display: block; margin-top: 4px; opacity: .75; font-size: 11px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 10px 6px; } .chips button { background: var(--navy); color: var(--sek); border: 1px solid var(--rand); border-radius: 12px; padding: 3px 9px; font-size: 11.5px; cursor: pointer; }
+  .assi form { display: flex; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--rand); } .assi input { flex: 1; background: var(--navy); color: var(--sek); border: 1px solid var(--rand); border-radius: 6px; padding: 6px 8px; }
+  .assi form button { background: var(--akzent); border: 0; border-radius: 6px; color: #fff; font-weight: 700; padding: 0 12px; cursor: pointer; } body:not(.db) .assi form button { color: #10192B; }
+  .folgebar[hidden] { display: none; } .folgebar button { background: var(--akzent); color: #fff; border: 0; border-radius: 14px; padding: 4px 10px; font-weight: 700; cursor: pointer; } body:not(.db) .folgebar button { color: #10192B; }
+  .live .thema { background: transparent; color: var(--sek); border: 1px solid var(--rand); }
+  /* Darstellung "DB": helle Flaechen, DB-Rot als Akzent, dunkelgrauer Text (angelehnt an das DB-Erscheinungsbild, ohne DB-Logo; Schrift DB Sans nicht eingebunden -> Arial) */
+  .griff { display: none; }
+  /* ---- Mobil (iPhone): Karte vollflaechig, Liste als Bottom-Sheet, Widgets als Karten ---- */
+  @media (max-width: 820px) {
+    :root { --sheet: 44vh; }
+    body.sheetklein { --sheet: 120px; }
+    html, body { overscroll-behavior: none; }
+    body { grid-template-rows: auto auto 1fr; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+    header { padding: 6px 10px; flex-wrap: wrap; gap: 4px 8px; align-items: center; } header h1 { font-size: 15px; } header .stand { font-size: 11px; order: 3; width: 100%; }
+    .live { flex-wrap: nowrap; gap: 5px; width: 100%; } .live > span { display: none; } .live button { flex: 1 1 0; min-width: 0; min-height: 36px; padding: 6px 4px; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } html, body { overflow-x: hidden; max-width: 100vw; } body { grid-template-columns: minmax(0, 1fr); }
+    .hinweis { font-size: 11px; padding: 4px 12px; max-height: 2.9em; overflow: hidden; }
+    footer { display: none; }
+    main { display: block; position: relative; padding: 0; gap: 0; min-height: 0; }
+    .kartenbox { position: absolute; inset: 0; border-radius: 0; border: 0; min-height: 0; }
+    .panel { position: absolute; left: 0; right: 0; bottom: 0; height: var(--sheet); z-index: 8; border-radius: 16px 16px 0 0; border-bottom: 0; padding-bottom: env(safe-area-inset-bottom); box-shadow: 0 -6px 24px rgba(0,0,0,.45); transition: height .25s ease; }
+    .griff { display: block; width: 100%; min-height: 28px; background: transparent; border: 0; cursor: pointer; padding: 10px 0 4px; } .griff span { display: block; width: 44px; height: 5px; border-radius: 3px; background: var(--rand); margin: 0 auto; }
+    body.sheetklein #liste, body.sheetklein .artwahl, body.sheetklein .warn { display: none; }
+    .kpi { padding: 2px 12px 8px; } .kpi b { font-size: 17px; } .kpi div { padding: 4px 6px; }
+    .zug { padding: 11px 8px; } .artwahl button { padding: 8px 12px; font-size: 13px; }
+    .umstk { left: 8px; right: 8px; width: auto; top: 54px; max-height: calc(100% - var(--sheet) - 70px); }
+    .bauk { left: 8px; right: 8px; width: auto; bottom: calc(var(--sheet) + 8px); max-height: 30%; } .bauk header { cursor: pointer; } .bauk.zu #bauliste { display: none; } .bauk header::before { content: "▾"; margin-right: 6px; } .bauk.zu header::before { content: "▸"; }
+    .folgebar { top: 8px; max-width: calc(100% - 70px); font-size: 12px; }
+    .assi { left: 8px; right: 8px; width: auto; bottom: calc(var(--sheet) + 8px); height: 52vh; }
+    .assi input { font-size: 16px; }   /* >=16px verhindert das automatische Zoomen in iOS-Safari */
+  }
+  body.db { --navy:#F0F3F5; --blau:#FFFFFF; --akzent:#EC0016; --glow:#EC0016; --netz:#646973; --sek:#4b5059; --rand:#D7DCE1; color: #282D37; font-family: "DB Sans", "DB Neo", Arial, Helvetica, sans-serif; }
+  body.db header { background: #EC0016; color: #fff; } body.db header h1, body.db header h1 b, body.db header .stand, body.db header .live, body.db header .live span { color: #fff; }
+  body.db .live button { background: #fff; color: #EC0016; } body.db .live .thema { background: transparent; color: #fff; border-color: rgba(255,255,255,.7); }
+  body.db .hinweis { background: #FFF4D6; border-color: #F0A000; color: #282D37; }
+  body.db .panel h2 { color: #646973; } body.db .nr { color: #282D37; } body.db .zug:hover { background: #F0F3F5; }
+  body.db .zug.aktiv { background: #FDE9EB; border-color: #EC0016; } body.db .kpi b { color: #282D37; }
+  body.db footer { color: #646973; }
+  /* ---- DB-Darstellung, Feinschliff (angelehnt, nicht gegen DB-Vorgaben geprueft; ohne DB-Logo und ohne DB Sans) ---- */
+  body.db header { box-shadow: 0 2px 6px rgba(40,45,55,.25); position: relative; z-index: 3; } body.db header h1 { font-weight: 700; letter-spacing: -.01em; }
+  body.db .hinweis { border-left: 0; border-right: 0; }
+  body.db .panel { border-radius: 8px; box-shadow: 0 1px 3px rgba(40,45,55,.14); }
+  body.db .panel h2 { text-transform: none; letter-spacing: 0; font-size: 16px; font-weight: 700; color: #282D37; padding-top: 14px; }
+  body.db .kpi div { background: #fff; border: 1px solid #D7DCE1; border-radius: 6px; color: #646973; } body.db .kpi b { font-size: 22px; font-weight: 700; color: #282D37; }
+  body.db .zug { border-radius: 4px; border-bottom-color: #EBEEF1; padding: 10px 8px; } body.db .zug:hover { background: #F7F8F9; }
+  body.db .zug.aktiv { background: #fff; border-color: #EC0016; box-shadow: inset 4px 0 0 #EC0016; }
+  body.db .nr { font-weight: 700; } body.db .sub { color: #646973; } body.db .sub b { color: #282D37 !important; font-weight: 700; }
+  body.db .d { padding: 3px 10px; border-radius: 4px; font-size: 13px; white-space: nowrap; background: color-mix(in srgb, currentColor 12%, #fff); }
+  body.db .artwahl button { border-radius: 4px; background: #fff; color: #282D37; font-weight: 600; border-color: #AFB4BB; }
+  body.db .artwahl button.an { background: #EC0016; border-color: #EC0016; color: #fff; }
+  body.db .umstk, body.db .bauk, body.db .assi { border-radius: 8px; box-shadow: 0 4px 16px rgba(40,45,55,.28); }
+  body.db .umstk header, body.db .bauk header { text-transform: none; letter-spacing: 0; font-size: 14px; color: #282D37; }
+  body.db .bauk header, body.db .umstk header, body.db .assi header { background: transparent; } body.db .kpi b { font-size: 20px; white-space: nowrap; }
+  body.db .bauk { border-top-color: #F76700; } body.db .assi { border-top: 3px solid #EC0016; }
+  body.db .ui { border-top-color: #EBEEF1; } body.db .ui .zt { color: #282D37; }
+  body.db .folgebar { background: #fff; color: #282D37; border-color: #EC0016; } body.db .folgebar button { background: #EC0016; color: #fff; }
+  body.db .griff span { background: #AFB4BB; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Jeder Zug. <b>Jetzt.</b> · RE1 – Züge unterwegs</h1>
+  <div class="live"><span id="status">Quelle: Momentaufnahme</span><button id="liveBtn">Live-Stream verbinden (SSO)</button><button id="assiBtn" class="thema" title="Fragen zu Verspätungen">Assistent</button><button id="themaBtn" class="thema" title="Darstellung wechseln">Darstellung: Dunkel</button></div>
+  <div class="stand">Datenstand <span id="stand">–</span></div>
+</header>
+<div class="hinweis" id="hinweis"><b>Momentaufnahme (Replay).</b> Positionen sind berechnet (interpoliert zwischen den Halten), keine GPS-Messung. Zugnummer = VRS-trip_id-Präfix, unbestätigt.</div>
+<main>
+  <section class="panel">
+    <button id="griff" class="griff" aria-label="Liste ein- oder ausklappen"><span></span></button>
+    <h2>Aktuell unterwegs</h2>
+    <div class="kpi"><div><b id="k-anz">–</b>Züge <span id="anzInfo" style="display:block"></span></div><div><b id="k-avg">–</b>Ø Verspätung</div><div><b id="k-max">–</b>größte</div></div>
+    <div class="artwahl" id="artWahl"><button data-a="alle" class="an">Alle</button><button data-a="regio">Regio (RE/RB)</button><button data-a="sbahn">S-Bahn</button><button data-a="fern">Fern</button></div>
+    <div id="liste"></div>
+
+    <div class="warn" id="warnBox" hidden><h2>Warnungen entlang der Strecke</h2><div id="warnliste"></div></div>
+  </section>
+  <section class="kartenbox">
+    <arcgis-map id="karte" center="7.65,51.45" zoom="8"><arcgis-zoom slot="top-left"></arcgis-zoom></arcgis-map>
+    <div id="assi" class="assi" hidden>
+      <header><span>Assistent · Verspätungen</span><button id="assiZu" title="schließen">×</button></header>
+      <div id="assiLog"></div>
+      <div class="chips" id="assiChips"></div>
+      <form id="assiForm"><input id="assiIn" placeholder="z. B. Warum ist der Zug verspätet?" autocomplete="off"><button type="submit">Fragen</button></form>
+    </div>
+    <div id="bauKarte" class="bauk" hidden><header><span id="bauTitel">Baustellen &amp; Sperrungen in der Region</span><label class="sw"><input type="checkbox" id="bauAn" checked> Layer</label></header><div id="bauliste"></div></div>
+    <div id="umstKarte" class="umstk" hidden><header><span id="umstTitel">Umstiege</span><button id="umstZu" title="schließen">×</button></header><div id="umstListe"></div></div>
+    <div id="folgeBar" class="folgebar" hidden><span id="folgeText"></span><button id="folgeEnde">Folgen beenden</button></div>
+  </section>
+</main>
+<footer>Fahrplan: gtfs.de / DELFI e.V. (CC BY 4.0), Echtzeit: gtfs.de (CC BY-SA 4.0). Basemap: Esri. Ursachen nicht aus den Daten ableitbar.</footer>
+
+<script type="module">
+  const $ = (id) => document.getElementById(id);
+  const F = window.JZJ_ZUEGE.features;
+  const attr = (f) => f.properties;
+  // Darstellungen: "dark" = Dark Mobility Intelligence (CLAUDE.md §8, Standard), "db" = helle Darstellung im DB-Stil.
+  // DB: Schwellen 6 min (pünktlich bis 5:59 min) und 15 min sind an die DB-Pünktlichkeitsdefinition angelehnt, NICHT geprüft; Farben angelehnt, keine Markenfreigabe.
+  const THEMEN = {
+    dark: { ok: "#79B8FF", warn: "#F2A541", stark: "#E5484D", ohne: "#6b7a99", s1: 300, s2: 600, text: "#FFFFFF", halo: "#10192B", rand: "#10192B", netz: [121, 184, 255, 0.55], bst: "#DDE6F5", basemap: "Dark_Gray", name: "Dunkel" },
+    db:   { ok: "#1E8E3E", warn: "#F28C00", stark: "#EC0016", ohne: "#8C9097", s1: 360, s2: 900, text: "#282D37", halo: "#FFFFFF", rand: "#FFFFFF", netz: [100, 105, 115, 0.6], bst: "#282D37", basemap: "Light_Gray", name: "DB" }
+  };
+  let thema = (new URLSearchParams(location.search).get("thema") || localStorage.getItem("jzj_thema")) === "db" ? "db" : "dark";   // ?thema=db erzwingt die DB-Darstellung
+  const TH = () => THEMEN[thema];
+  const farbe = (s) => s == null ? TH().ohne : s >= TH().s2 ? TH().stark : s >= TH().s1 ? TH().warn : TH().ok;
+  const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const kurz = (n) => (n || "").replace("(Westf)", " ").replace(/\s+/g, " ").trim();
+
+  const CFG = {
+    portalUrl: "https://sandbox-esridech.maps.arcgis.com",
+    appId: "XiEUB3ND2fBJMAsh",   // oeffentliche Client-ID (OAuth 2.0, eigenes App-Item von jego in der Sandbox, kein Geheimnis); Redirect-URIs http://localhost:5173/ und http://localhost:5173
+    streamUrl: "https://eu1-iot.arcgis.com/standard/a0sekylfyspuwdkh/streams/arcgis/rest/services/JZJ_Zugpositionen_RE1_Receiver/StreamServer",
+    streamItemId: "5823fc31381e4560a85f7318fbc4162f",
+    assistentUrl: "",   // optional: Endpunkt eines Sprachmodells (leer = Assistent nur regelbasiert); keine Schluessel in dieser Datei
+    netzUrl: "https://services-eu1.arcgis.com/a0sEkylFYspuWdKh/arcgis/rest/services/DB_Netz/FeatureServer"   // Item "DB Netz" (lku, Sandbox): 0 streckennetz, 1 betriebsstellen
+  };
+  const NR = window.JZJ_NR || {};
+  // Soll-Gleis am naechsten Halt (VRS-Fahrplan, ueber Zugnummer-Kandidat; keine Echtzeit-Gleisaenderungen)
+  const GL = window.JZJ_GLEISE || {};
+  const normHalt = (s) => (s || "").toLowerCase().replace(/\(westf\)|\bhbf\b|\bbf\b|[^a-zäöüß]/g, "");
+  const gleisText = (z) => { const h = (GL[z.nr] || []).find((x) => normHalt(x.halt) === normHalt(z.next)); return h?.gleis ? `Gleis ${h.gleis} (Plan)` : null; };
+  const vtext = (s) => { if (s == null) return "keine Angabe"; const m = Math.round(s / 60); return m === 0 ? "pünktlich" : (m > 0 ? "+" : "") + m + " min"; };
+
+  const [Map, Basemap, TileLayer, GraphicsLayer, StreamLayer, Layer, FeatureLayer, Graphic, Extent, reactiveUtils, IdentityManager, OAuthInfo, Point] = await Promise.all([
+    $arcgis.import("@arcgis/core/Map.js"), $arcgis.import("@arcgis/core/Basemap.js"),
+    $arcgis.import("@arcgis/core/layers/TileLayer.js"), $arcgis.import("@arcgis/core/layers/GraphicsLayer.js"),
+    $arcgis.import("@arcgis/core/layers/StreamLayer.js"), $arcgis.import("@arcgis/core/layers/Layer.js"), $arcgis.import("@arcgis/core/layers/FeatureLayer.js"),
+    $arcgis.import("@arcgis/core/Graphic.js"), $arcgis.import("@arcgis/core/geometry/Extent.js"),
+    $arcgis.import("@arcgis/core/core/reactiveUtils.js"),
+    $arcgis.import("@arcgis/core/identity/IdentityManager.js"), $arcgis.import("@arcgis/core/identity/OAuthInfo.js"), $arcgis.import("@arcgis/core/geometry/Point.js")
+  ]);
+
+  // Esri Dark Gray Canvas (Kacheln, ohne API-Key)
+  const base = "https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/";
+  const basemapFuer = (name) => new Basemap({
+    baseLayers: [new TileLayer({ url: base + `World_${name}_Base/MapServer` })],
+    referenceLayers: [new TileLayer({ url: base + `World_${name}_Reference/MapServer` })]
+  });
+  const basemap = basemapFuer(TH().basemap);
+
+  // ---- einheitliches Modell: Map key -> { key, nr, delay, von, nach, next, last, linie, stand, art, geom, status, seen } ----
+  const zuege = new window.Map();
+  let quelle = "snapshot", gewaehlt = null, dirty = true;
+
+  const snapshotLayer = new GraphicsLayer({ title: "RE1 Züge unterwegs (Momentaufnahme)" });
+  for (const f of F) {
+    const a = attr(f), p = { type: "point", longitude: f.geometry.coordinates[0], latitude: f.geometry.coordinates[1] };
+    zuege.set(a.trip_id, { key: a.trip_id, nr: a.zug_nr, nrq: a.zug_nr_quelle, delay: a.verspaetung_s, von: a.von, nach: a.nach, next: a.naechster_halt,
+      last: a.letzter_halt, linie: a.linie, stand: a.datenstand, art: a.datenart, status: a.status, geom: p, seen: Date.now() });
+  }
+  // Linien-Piktogramm: neutrales Zug-Symbol + Liniennummer (eigene SVG, KEINE geschuetzten DB-Logos). Farbe = Verspaetung, bleibt aufrecht (dreht nicht mit).
+  const snapBadge = new GraphicsLayer({ title: "Linien-Symbole (Momentaufnahme)", minScale: 1500000 });
+  const badgeCache = new window.Map();
+  const badgeSym = (linie, delay) => { const ck = thema + "|" + linie + "|" + farbe(delay); if (!badgeCache.has(ck)) badgeCache.set(ck, badgeSym0(linie, delay)); return badgeCache.get(ck); };
+  const badgeSym0 = (linie, delay) => {
+    const c = farbe(delay), tx = thema === "db" ? "#FFFFFF" : "#10192B", name = (linie || "RE").replace(/\s+/g, "");
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="58" height="24" viewBox="0 0 58 24"><rect x="1" y="1" width="56" height="22" rx="5" fill="${c}" stroke="${TH().rand}" stroke-width="1.5"/>` +
+      `<g fill="${tx}"><rect x="7" y="5" width="12" height="11" rx="3"/><rect x="9" y="7" width="3.5" height="3.5" fill="${c}"/><rect x="13.5" y="7" width="3.5" height="3.5" fill="${c}"/>` +
+      `<rect x="8" y="17" width="10" height="1.6" rx=".8"/><circle cx="10" cy="20" r="1.3"/><circle cx="16" cy="20" r="1.3"/></g>` +
+      `<text x="24" y="16.5" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="700" fill="${tx}">${name}</text></svg>`;
+    return { type: "picture-marker", url: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg), width: 58, height: 24, yoffset: 20 };
+  };
+  const badgeLayer = new GraphicsLayer({ title: "Linien-Symbole", minScale: 1500000 });   // bei ganz Deutschland (1600 Zuege) ausgeblendet
+  const badges = new window.Map();
+  function setzeBadge(z) {
+    let g = badges.get(z.key);
+    if (!g) { g = new Graphic({ geometry: z.geom }); badges.set(z.key, g); badgeLayer.add(g); }
+    g.geometry = z.geom; g.symbol = badgeSym(z.linie, z.delay);
+  }
+  function zeichneSnapshot() {   // Marker und Labels (themenabhaengig)
+    snapshotLayer.removeAll(); snapBadge.removeAll();
+    for (const f of F) {
+      const a = attr(f), p = { type: "point", longitude: f.geometry.coordinates[0], latitude: f.geometry.coordinates[1] };
+      snapshotLayer.add(new Graphic({ geometry: p, attributes: { key: a.trip_id },
+        symbol: { type: "simple-marker", style: "triangle", size: 16, angle: a.richtung_grad ?? 0, color: farbe(a.verspaetung_s), outline: { color: TH().rand, width: 1.5 } } }));
+      snapBadge.add(new Graphic({ geometry: p, attributes: { key: a.trip_id }, symbol: badgeSym(a.linie, a.verspaetung_s) }));
+    }
+  }
+  zeichneSnapshot();
+
+  const warnLayer = new GraphicsLayer({ title: "Warnungen (DWD, NINA)" });
+  // RE1-Linienweg aus dem VRS-Fahrplan (shapes.txt, ohne Anmeldung sichtbar); das ganze DB-Netz kommt nach der Anmeldung dazu
+  const re1Layer = new GraphicsLayer({ title: "RE1-Linienweg (VRS-Fahrplan)" });
+  function zeichneRe1() { re1Layer.removeAll(); for (const l of (window.JZJ_NETZ?.linien || [])) re1Layer.add(new Graphic({ geometry: { type: "polyline", paths: [l.path] }, symbol: { type: "simple-line", color: TH().netz, width: 2 } })); }
+  zeichneRe1();
+  const viewEl = $("karte");
+  viewEl.map = new Map({ basemap, layers: [warnLayer, re1Layer, snapshotLayer, snapBadge] });
+  await viewEl.componentOnReady();
+  const view = viewEl.view;
+  view.popupEnabled = false;   // keine Popups in der Karte (Wunsch jego)
+
+  // ---- Popup (am Zug verankert; im Live-Betrieb wird die Position nachgefuehrt) ----
+  const popupTemplate = {
+    title: "Zug {nr} · {vtext}",
+    content: "<b>{linie}</b> {strecke}<br>Nächster Halt: <b>{next}</b> (zuletzt {last})<br>Status: {status}<br>" +
+      "<small>Nr. {nr} ({nrq})<br>Position berechnet, keine GPS-Messung · Datenstand {stand} · {art}</small>"
+  };
+  function popupGraphic(z) {
+    return new Graphic({ geometry: z.geom, popupTemplate, attributes: { nr: z.nr, nrq: z.nrq || "VRS-trip_id-Präfix, unbestätigt", vtext: vtext(z.delay),
+      linie: z.linie || "RE1", strecke: z.von ? `${z.von} → ${z.nach}` : `→ ${z.nach ?? "?"}`, next: z.next ?? "–", last: z.last ?? "–",
+      status: z.status ?? "–", stand: z.stand ?? "–", art: z.art ?? "–" } });
+  }
+  function zeigePopup(z) { /* Popup entfernt (Wunsch jego) */ }
+  function waehle(key, zoom) {
+    const z = zuege.get(key); if (!z) return;
+    gewaehlt = key; dirty = true; zeigePopup(z); if (typeof umstiegeZeigen === "function") setTimeout(umstiegeZeigen, 0);
+    if (zoom) { starteFolgen(key); view.goTo({ target: new Point({ longitude: z.geom.longitude, latitude: z.geom.latitude }), zoom: 11 }, { duration: 600 }).catch(() => {}); }
+  }
+  // ---- Folgen: Karte zentriert auf den gewaehlten Zug und wandert bei neuer Position mit (Live); Verschieben der Karte beendet das Folgen ----
+  let folgeKey = null;
+  function starteFolgen(key) {
+    folgeKey = key; const z = zuege.get(key);
+    $("folgeText").textContent = `Folge Zug ${z?.nr ?? ""} (${z?.linie ?? "RE1"}) ${quelle === "live" ? "– Karte folgt der Position" : "– Momentaufnahme, keine Bewegung"}`;
+    $("folgeBar").hidden = false;
+  }
+  function stoppeFolgen() { folgeKey = null; $("folgeBar").hidden = true; }
+  function folgeNach(z) {
+    if (z.key !== folgeKey || !z.geom) return;
+    view.goTo({ target: new Point({ longitude: z.geom.longitude, latitude: z.geom.latitude }) }, { duration: 800, easing: "linear" }).catch(() => {});
+  }
+
+  // ---- Kennzahlen + Liste ----
+  // nur Zuege im sichtbaren Kartenausschnitt (Web-Mercator-Ausdehnung -> Laengen-/Breitengrad) und passend zur Zugart
+  const R2D = 180 / Math.PI, mLon = (x) => (x / 6378137) * R2D, mLat = (y) => (2 * Math.atan(Math.exp(y / 6378137)) - Math.PI / 2) * R2D;
+  // Ueberschneidet die Bounding-Box einer Geometrie (GeoJSON-Koordinaten) den sichtbaren Ausschnitt?
+  function geoImAusschnitt(geometry) {
+    const e = view.extent; if (!e || e.xmin == null) return true;
+    const w = mLon(e.xmin), o = mLon(e.xmax), s = mLat(e.ymin), n = mLat(e.ymax);
+    const pts = JSON.stringify(geometry).match(/-?\d+\.?\d*/g)?.map(Number) || [];
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (let i = 0; i + 1 < pts.length; i += 2) { x0 = Math.min(x0, pts[i]); x1 = Math.max(x1, pts[i]); y0 = Math.min(y0, pts[i + 1]); y1 = Math.max(y1, pts[i + 1]); }
+    return x1 >= w && x0 <= o && y1 >= s && y0 <= n;
+  }
+  function imAusschnitt() {
+    const e = view.extent; if (!e || e.xmin == null) return () => true;
+    const w = mLon(e.xmin), o = mLon(e.xmax), s = mLat(e.ymin), n = mLat(e.ymax);
+    return (z) => z.geom && z.geom.longitude >= w && z.geom.longitude <= o && z.geom.latitude >= s && z.geom.latitude <= n;
+  }
+  const zugart = (z) => { const l = (z.linie || "").trim().toUpperCase(); return /^(ICE|IC|EC|RJX?|NJ|FLX|TGV)/.test(l) ? "fern" : /^S\s?\d|^S$/.test(l) ? "sbahn" : "regio"; };
+  let artFilter = "alle";
+  function liste() {
+    const ok = imAusschnitt(), alle = zuege.size;
+    const zs = [...zuege.values()].filter((z) => (ok(z) && (artFilter === "alle" || zugart(z) === artFilter)) || z.key === gewaehlt).sort((a, b) => (b.delay ?? -1e9) - (a.delay ?? -1e9));
+    $("anzInfo").textContent = `im Ausschnitt (von ${alle})`;
+    const w = zs.map((z) => z.delay).filter((v) => v != null);
+    $("k-anz").textContent = zs.length;
+    $("k-avg").textContent = w.length ? vtext(w.reduce((a, b) => a + b, 0) / w.length) : "–";
+    $("k-max").textContent = w.length ? vtext(Math.max(...w)) : "–";
+    $("stand").textContent = zs[0]?.stand ? String(zs[0].stand).replace("T", " ").slice(0, 19) : "–";
+    $("liste").innerHTML = zs.length ? "" : `<div class="leer">Keine Züge empfangen.</div>`;
+    const MAXL = 80, sicht = zs.slice(0, MAXL); const gz = zs.find((z) => z.key === gewaehlt); if (gz && !sicht.includes(gz)) sicht.push(gz);
+    if (zs.length > MAXL) { const h = document.createElement("div"); h.className = "leer"; h.textContent = `Die ${MAXL} größten Verspätungen von ${zs.length} Zügen (Rest über die Karte wählen).`; $("liste").appendChild(h); }
+    for (const z of sicht) {
+      const el = document.createElement("div");
+      el.className = "zug" + (z.key === gewaehlt ? " aktiv" : "");
+      el.innerHTML = `<span class="chip" style="background:${farbe(z.delay)}"></span>
+        <div><div class="nr">${esc(z.nr && z.nr !== "unbekannt" ? z.nr : (z.linie || "Zug"))} · ${esc(z.von ? kurz(z.von) + " → " : "→ ")}${esc(kurz(z.nach))}</div>
+        <div class="sub">nächster Halt ${esc(kurz(z.next))}${gleisText(z) ? `<br><b style="color:var(--glow)">Ankunft ${esc(gleisText(z))}</b>` : ""}</div></div>
+        <div class="d" style="color:${farbe(z.delay)}">${esc(vtext(z.delay))}</div>`;
+      el.addEventListener("click", () => waehle(z.key, true));
+      $("liste").appendChild(el);
+    }
+  }
+  setInterval(() => { if (dirty) { dirty = false; liste(); } }, 1000);
+  reactiveUtils.watch(() => view.stationary, (s) => { if (s) dirty = true; });
+  $("bauKarte").querySelector("header").addEventListener("click", (e) => { if (matchMedia("(max-width: 820px)").matches && !e.target.closest("label")) $("bauKarte").classList.toggle("zu"); });
+  if (matchMedia("(max-width: 820px)").matches) $("bauKarte").classList.add("zu");   // Mobil: Baustellen eingeklappt, Antippen klappt auf
+  $("griff").addEventListener("click", () => document.body.classList.toggle("sheetklein"));
+  if (matchMedia("(max-width: 820px)").matches) document.body.classList.add("sheetklein");   // Mobil: Karte zuerst, Liste per Griff aufziehen
+  $("artWahl").addEventListener("click", (e) => { const a = e.target.dataset?.a; if (!a) return; artFilter = a; for (const b of $("artWahl").children) b.classList.toggle("an", b.dataset.a === a); dirty = true; });
+  liste();
+
+  // Klick auf Zug in der Karte (Momentaufnahme: Graphics, Live: Stream-Features)
+  view.on("drag", (e) => { if (e.action === "start" && folgeKey) stoppeFolgen(); });
+  $("folgeEnde").addEventListener("click", stoppeFolgen);
+  view.on("click", async (ev) => {
+    const hit = await view.hitTest(ev);
+    const g = hit.results.find((r) => r.graphic?.attributes && (r.graphic.attributes.key || r.graphic.attributes.trip_id))?.graphic;
+    if (g) waehle(g.attributes.key || g.attributes.trip_id, true);
+  });
+
+  // ---- Warnungen (DWD, NINA) aus warnungen.js: Flaechen unter den Zuegen + Liste links (ohne Popup) ----
+  const W = window.JZJ_WARNUNGEN || null;
+  const SCHWERE_FARBE = { 1: "#FFEB3B", 2: "#FB8C00", 3: "#E53935", 4: "#8E24AA" };
+  const SCHWERE_TEXT = { 0: "unbekannt", 1: "leicht", 2: "mäßig", 3: "schwer", 4: "extrem" };
+  const warnZeit = (iso) => iso ? new Date(iso).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Berlin" }) : "–";
+  const fuell = (hex, a) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255, a]; };
+  const polygoneVon = (g) => !g ? [] : g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates
+    : g.type === "GeometryCollection" ? g.geometries.flatMap(polygoneVon) : [];
+  const ringRichtung = (ring, uhrzeiger) => {   // GeoJSON aussen gegen den Uhrzeigersinn, Esri aussen im Uhrzeigersinn
+    let a = 0; for (let i = 0; i < ring.length - 1; i++) a += ring[i][0] * ring[i + 1][1] - ring[i + 1][0] * ring[i][1];
+    return (a < 0) === uhrzeiger ? ring : ring.slice().reverse();
+  };
+  for (const f of (W?.features || [])) {
+    const rings = polygoneVon(f.geometry).flatMap((poly) => poly.map((r, i) => ringRichtung(r, i === 0)));
+    if (!rings.length) continue;
+    const c = SCHWERE_FARBE[f.properties.schwere_stufe] || "#6b7a99";
+    warnLayer.add(new Graphic({ geometry: { type: "polygon", rings, spatialReference: { wkid: 4326 } },
+      symbol: { type: "simple-fill", color: fuell(c, 0.22), outline: { color: fuell(c, 0.95), width: 1.5, style: "dash" } } }));
+  }
+  function warnListe() {
+    const el = $("warnliste");
+    if (!W) { $("warnBox").hidden = true; return; }
+    const alter = Math.round((Date.now() - new Date(W.datenstand_utc)) / 60000);
+    const kopf = `<div class="stand">Datenstand ${esc(warnZeit(W.datenstand_utc))}${alter > 60 ? ` · <b style="color:var(--glow)">${alter} min alt</b>` : ""} · DWD, NINA · amtliche Warnungen Dritter</div>`;
+    const inReg = W.features.filter((f) => geoImAusschnitt(f.geometry));
+    $("warnBox").hidden = !inReg.length;   // Panel nur, wenn es in der Region Warnungen gibt
+    el.innerHTML = kopf;
+    for (const f of inReg.slice().sort((a, b) => b.properties.schwere_stufe - a.properties.schwere_stufe)) {
+      const p = f.properties, d = document.createElement("div");
+      d.className = "wi";
+      d.innerHTML = `<span style="background:${SCHWERE_FARBE[p.schwere_stufe] || "#6b7a99"};border-radius:3px"></span>
+        <div><div class="t">${esc(p.titel || p.ereignis)}</div>
+        <div class="u">${esc(p.quelle)} · ${SCHWERE_TEXT[p.schwere_stufe]} · ${esc(p.gebiet || "")}<br>bis ${esc(warnZeit(p.ende_utc))}</div></div>`;
+      d.addEventListener("click", () => {
+        const pts = JSON.stringify(f.geometry).match(/-?\d+\.?\d*/g).map(Number);
+        const xs = pts.filter((_, i) => i % 2 === 0), ys = pts.filter((_, i) => i % 2 === 1);
+        const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+        const bx = Math.max((Math.max(...xs) - Math.min(...xs)) * 0.8, 0.2), by = Math.max((Math.max(...ys) - Math.min(...ys)) * 0.8, 0.15);
+        view.goTo(new Extent({ xmin: cx - bx, xmax: cx + bx, ymin: cy - by, ymax: cy + by, spatialReference: { wkid: 4326 } })).catch(() => {});
+      });
+      el.appendChild(d);
+    }
+  }
+  warnListe();
+
+  // ---- Baustellen und Stoerungen (eigener Layer): gtfs.de-ServiceAlerts, von lome per Ortsnamen auf das InfraGO-Netz gelegt (Vermutung, unvollstaendig) ----
+  const BAU = window.JZJ_BAU || null;
+  const BAU_FARBE = { "Bau/Sperrung": "#F28C00", "Störung": "#E5484D" };
+  const bauLayer = new GraphicsLayer({ title: "Baustellen und Sperrungen (gtfs.de-Meldungen)" });
+  viewEl.map.add(bauLayer, viewEl.map.layers.indexOf(re1Layer) + 1);
+  for (const f of (BAU?.features || [])) {
+    const paths = f.geometry.type === "MultiLineString" ? f.geometry.coordinates : [f.geometry.coordinates], c = BAU_FARBE[f.properties.art] || "#E5484D";
+    const geometry = { type: "polyline", paths, spatialReference: { wkid: 4326 } };
+    bauLayer.add(new Graphic({ geometry, symbol: { type: "simple-line", color: "#FFFFFF", width: 10 } }));   // helle Kontur, auf dunkler und heller Karte sichtbar
+    bauLayer.add(new Graphic({ geometry, symbol: { type: "simple-line", color: c, width: 6 } }));
+  }
+  function bauListe() {
+    const el = $("bauliste");
+    if (!BAU) { $("bauKarte").hidden = true; return; }
+    const inReg = BAU.features.filter((f) => geoImAusschnitt(f.geometry));
+    $("bauKarte").hidden = !inReg.length;   // Widget nur, wenn es im Kartenausschnitt Meldungen gibt
+    $("bauTitel").textContent = `Baustellen & Sperrungen in der Region (${inReg.length})`;
+    const alter = Math.round((Date.now() - new Date(BAU.datenstand_utc)) / 60000);
+    el.innerHTML = `<div class="stand">Datenstand ${esc(warnZeit(BAU.datenstand_utc))}${alter > 60 ? ` · <b style="color:var(--glow)">${alter} min alt</b>` : ""} · gtfs.de-Meldungen, Abschnitt per Ortsnamen zugeordnet (Vermutung), unvollständig – kein amtlicher Sperrungsstand</div>`;
+    for (const f of inReg.slice().sort((a, b) => (a.properties.art === "Bau/Sperrung" ? -1 : 1))) {
+      const p = f.properties, d = document.createElement("div"); d.className = "wi";
+      d.innerHTML = `<span style="background:${BAU_FARBE[p.art] || "#E5484D"};border-radius:3px"></span><div><div class="t">${esc(p.art)}: ${esc(p.von)} – ${esc(p.nach)}</div><div class="u">${esc(p.meldung || "")}</div></div>`;
+      d.addEventListener("click", () => {
+        const pts = (f.geometry.type === "MultiLineString" ? f.geometry.coordinates.flat() : f.geometry.coordinates);
+        const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+        view.goTo({ center: [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2], zoom: 10 }, { duration: 600 }).catch(() => {});
+      });
+      el.appendChild(d);
+    }
+  }
+  bauListe();
+  reactiveUtils.watch(() => view.stationary, (s) => { if (s) { bauListe(); warnListe(); } });
+  $("bauAn").addEventListener("change", (e) => { bauLayer.visible = e.target.checked; });
+
+  // ---- Umstiege am naechsten Halt (Sollfahrplan VRS; Mindest-Umsteigezeit aus transfers.txt, sonst Annahme) ----
+  const UMS = window.JZJ_UMSTIEGE || {};
+  const UMS_KEYS = Object.keys(UMS).map((k) => [normHalt(k), k]);
+  const STANDARD_UMSTIEG_S = 300;   // ANNAHME (5 min), nur wenn der Feed fuer den Bahnhof keine Mindestzeit nennt
+  const toMin = (hhmm) => { const m = /^(\d+):(\d\d)/.exec(hhmm || ""); return m ? (+m[1]) * 60 + (+m[2]) : null; };
+  const hm = (min) => `${String(Math.floor(min / 60) % 24).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+  function bahnhofsDaten(name) {
+    const n = normHalt(name); if (!n) return null;
+    const treffer = UMS_KEYS.find(([k]) => k === n) || UMS_KEYS.filter(([k]) => k.startsWith(n) || n.startsWith(k)).sort((a, b) => a[0].length - b[0].length)[0];
+    return treffer ? { name: treffer[1], ...UMS[treffer[1]] } : null;
+  }
+  function ankunftErwartet(z) {   // Minuten seit 0:00: erwartete Ankunft am naechsten Halt
+    const h = (HALTE[z.key] || []).find((x) => normHalt(x.name) === normHalt(z.next));
+    if (h?.erwartet) return { min: toMin(h.erwartet), quelle: "erwartete Ankunft laut Echtzeit" };
+    const g = (GL[z.nr] || []).find((x) => normHalt(x.halt) === normHalt(z.next));
+    if (g?.an && z.delay != null) return { min: toMin(g.an) + Math.round(z.delay / 60), quelle: "Plan-Ankunft + aktuelle Verspätung" };
+    return null;
+  }
+  // Deutschlandweit (gtfs.de-Fahrplan, gleiche trip_id wie im Stream): Soll-Ankunft am next_stop_id + Verspaetung, Abfahrten je Bahnhofsname
+  // 16 MB: erst beim ersten Bedarf nachladen (Mobilgeraete), nicht beim Start
+  let DE = null, DE_KEYS = null, deLaedt = false;
+  function ladeDE() {
+    if (DE || deLaedt) return; deLaedt = true;
+    const s = document.createElement("script"); s.src = "umstiege_de.js";
+    s.onload = () => { DE = window.JZJ_DE || null; DE_KEYS = DE ? new window.Map(Object.keys(DE.u).map((k) => [normHalt(k), k])) : null; deLaedt = false; umstiegeZeigen(); };
+    s.onerror = () => { deLaedt = false; console.warn("[app] umstiege_de.js nicht geladen"); };
+    document.head.appendChild(s);
+  }
+  function umstiegeDE(z) {
+    if (!z.nextId) return null;
+    if (!DE) { ladeDE(); return null; }
+    if (!DE.f[z.key]) return null;
+    const hit = DE.f[z.key].split(",").map((s) => s.split(":")).find(([id]) => id === z.nextId);
+    const key = DE_KEYS.get(normHalt(z.next));
+    if (!hit || !key) return null;
+    const an = { min: +hit[1] + Math.round((z.delay || 0) / 60), quelle: "Plan-Ankunft + aktuelle Verspätung" };
+    const abf = DE.u[key].split(";").map((s) => s.split("|")).filter((p) => p[3] !== z.key).map((p) => ({ tm: +p[0], t: hm(+p[0]), linie: p[1], ziel: DE.z[+p[2]].replace(/\s+Gl\..*$/, ""), gleis: null }));
+    return { an, abf };
+  }
+  function umstiege(z) {
+    const de = umstiegeDE(z);
+    if (de) {
+      const minM = Math.ceil(STANDARD_UMSTIEG_S / 60);
+      const zeilen = de.abf.filter((a) => a.tm >= de.an.min && a.tm <= de.an.min + minM + 35)
+        .map((a) => { const u = a.tm - de.an.min; return { ...a, u, status: u < minM ? "nein" : u < minM + 3 ? "knapp" : "ok" }; }).slice(0, 10);
+      return { an: de.an, minS: STANDARD_UMSTIEG_S, minM, annahme: true, zeilen };
+    }
+    const bf = bahnhofsDaten(z.next), an = ankunftErwartet(z);
+    if (!bf || !an || an.min == null) return null;
+    const minS = bf.min_s ?? STANDARD_UMSTIEG_S, minM = Math.ceil(minS / 60);
+    const zeilen = bf.abf.map((a) => ({ ...a, tm: toMin(a.t) })).filter((a) => a.tm != null && a.tm >= an.min && a.tm <= an.min + minM + 35)
+      .map((a) => { const u = a.tm - an.min; return { ...a, u, status: u < minM ? "nein" : u < minM + 3 ? "knapp" : "ok" }; })
+      .sort((a, b) => a.tm - b.tm).slice(0, 10);
+    return { bf, an, minS, minM, annahme: bf.min_s == null, zeilen };
+  }
+  let umstZu = null;   // Zug, fuer den die Karte geschlossen wurde
+  function umstiegeZeigen() {
+    const box = $("umstKarte"), el = $("umstListe"), z = zuege.get(gewaehlt);
+    if (!z || umstZu === gewaehlt) { box.hidden = true; return; }
+    const r = umstiege(z);
+    box.hidden = false; $("umstTitel").textContent = `Umstiege in ${kurz(z.next)}`;
+    if (!r && deLaedt) { el.innerHTML = `<div class="stand">Fahrplan wird geladen …</div>`; return; }
+    if (!r) { el.innerHTML = `<div class="stand">Für ${esc(kurz(z.next))} liegen keine Umstiegsdaten vor.</div>`; return; }
+    const farbeU = { ok: "#1E8E3E", knapp: "#F28C00", nein: "#E5484D" }, txt = { ok: "erreichbar", knapp: "knapp", nein: "zu knapp" };
+    el.innerHTML = `<div class="stand">Zug ${esc(z.nr)} an um ca. <b>${hm(r.an.min)}</b> (${esc(r.an.quelle)}). Mindest-Umsteigezeit <b>${r.minM} min</b> ${r.annahme ? "(Annahme, kein Fahrplanwert)" : "(Fahrplan)"}.</div>` +
+      (r.zeilen.length ? r.zeilen.map((a) => `<div class="ui"><span class="zt">${esc(a.t)}</span><div><b>${esc(a.linie)}</b> → ${esc(kurz(a.ziel))}<div class="u">${a.gleis ? "Gleis " + esc(a.gleis) + " · " : ""}Umstieg ${a.u} min</div></div><span class="bd" style="background:${farbeU[a.status]}">${txt[a.status]}</span></div>`).join("")
+        : `<div class="stand">In den nächsten 35 min fährt hier kein Anschlusszug (Sollfahrplan).</div>`) +
+      `<div class="stand">Nur Sollzeiten der Anschlusszüge, keine Echtzeit.</div>`;
+  }
+  $("umstZu").onclick = () => { umstZu = gewaehlt; umstiegeZeigen(); };  setInterval(umstiegeZeigen, 5000);
+  umstiegeZeigen();
+
+  // ---- Assistent: beantwortet Fragen zu Verspaetungen REGELBASIERT aus den geladenen Daten (kein Sprachmodell) ----
+  // Regeln (CLAUDE.md §5): Zahlen nur aus den Daten, jede Antwort mit Datenstand, Ursachen nur als Vermutung und nur mit Beleg in den Daten.
+  // Optionaler Sprachmodell-Anschluss: CFG.assistentUrl (leer = aus). Dann gehen nur die Fakten (kein Token, keine Personendaten) per POST dorthin.
+  const HALTE = window.JZJ_HALTE || {};
+  const stand = () => { const z0 = [...zuege.values()][0]; return z0?.stand ? String(z0.stand).replace("T", " ").slice(0, 19) : "unbekannt"; };
+  const min1 = (s) => (s == null ? "?" : (Math.round(s / 6) / 10).toString().replace(".", ",") + " min");
+  const nameKurz = (n) => kurz(n);
+  function analyse(z) {
+    const hs = (HALTE[z.key] || []).filter((h) => h.delay != null);
+    const zeilen = [`Zug ${z.nr} (${z.linie || "RE1"}) ${kurz(z.von || "")}${z.von ? " → " : "→ "}${kurz(z.nach)}: aktuell ${vtext(z.delay)}.`];
+    if (!hs.length) { zeilen.push("Für diesen Zug liegt keine Verspätung je Halt vor, ich kann den Verlauf nicht nachvollziehen."); return zeilen; }
+    const start = hs[0];
+    if (start.delay >= 180) zeilen.push(`Die Verspätung bestand schon beim Start: ${nameKurz(start.name)} ${min1(start.delay)} (Plan ${start.soll}, erwartet ${start.erwartet}). Das spricht für eine Verspätung, die der Zug schon mitbrachte (z. B. vom Vorlauf des Umlaufs). Das ist eine Vermutung aus dem Verlauf, die Daten nennen keinen Grund.`);
+    let best = null;
+    for (let i = 1; i < hs.length; i++) if (hs[i].quelle !== "carried_forward") { const dz = hs[i].delay - hs[i - 1].delay; if (!best || dz > best.dz) best = { dz, von: hs[i - 1], bis: hs[i] }; }
+    if (best && best.dz >= 120) zeilen.push(`Zugenommen hat sie vor allem zwischen ${nameKurz(best.von.name)} und ${nameKurz(best.bis.name)}: ${min1(best.von.delay)} → ${min1(best.bis.delay)} (+${min1(best.dz)}). Das deutet auf einen längeren Halt oder eine langsame Fahrt auf dem Abschnitt hin; warum, steht nicht in den Daten.`);
+    else zeilen.push("Auf dem bisherigen Verlauf nimmt die Verspätung nirgends deutlich zu (größter Sprung unter 2 min).");
+    const rest = hs.filter((h) => h.quelle === "carried_forward").length;
+    if (rest) zeilen.push(`Für ${rest} spätere Halte ist die Verspätung nur fortgeschrieben (keine Meldung), diese Werte sind unsicher.`);
+    return zeilen;
+  }
+  function warnText() {
+    if (!W) return "Es sind keine Warndaten geladen.";
+    return W.features.length ? `Entlang der RE1-Strecke gibt es ${W.features.length} Warnung(en): ` + W.features.map((f) => `${f.properties.titel || f.properties.ereignis} (${f.properties.quelle}, ${SCHWERE_TEXT[f.properties.schwere_stufe]})`).join("; ") + `. Ein Zusammenhang mit Verspätungen ist möglich, aber aus den Daten nicht belegt.`
+      : `Keine amtliche Warnung (DWD, NINA) berührt zurzeit die RE1-Strecke (Stand ${warnZeit(W.datenstand_utc)}). Als Ursache kommen Wetterwarnungen daher nach den Daten nicht in Frage.`;
+  }
+  function antworte(frage) {
+    const q = frage.toLowerCase(), alle = [...zuege.values()];
+    const nrM = q.match(/\b\d{4,6}\b/), z = (nrM && alle.find((x) => String(x.nr) === nrM[0])) || zuege.get(gewaehlt);
+    if (nrM && !alle.find((x) => String(x.nr) === nrM[0]) && !z) return "Diese Zugnummer ist unter den aktuell fahrenden Zügen nicht dabei.";
+    if (/umsteig|anschluss|anschlüsse/.test(q)) { if (!z) return "Wähle einen Zug (Klick) oder nenne die Zugnummer."; const r = umstiege(z); return r ? `Zug ${z.nr} erreicht ${kurz(z.next)} voraussichtlich um ${hm(r.an.min)}. Mindest-Umsteigezeit ${r.minM} min${r.annahme ? " (Annahme, kein Fahrplanwert)" : " (Fahrplan)"}. ` + (r.zeilen.length ? r.zeilen.filter((a) => a.status !== "nein").slice(0, 4).map((a) => `${a.linie} → ${kurz(a.ziel)} ab ${a.t}${a.gleis ? " Gl. " + a.gleis : ""} (${a.u} min, ${a.status === "ok" ? "erreichbar" : "knapp"})`).join("; ") || "Kein Anschluss in den nächsten 40 min erreichbar (Sollfahrplan)." : "Keine Abfahrten in den nächsten 40 min.") : `Für ${kurz(z.next)} liegen keine Umstiegsdaten vor.`; }
+    if (/warn|unwetter|nina|dwd|wetter/.test(q)) return warnText();
+    if (/gleis/.test(q)) return z ? `Zug ${z.nr} kommt am nächsten Halt ${kurz(z.next)} ${gleisText(z) ? "auf " + gleisText(z).replace(" (Plan)", "") + " an (geplantes Gleis, keine Echtzeit-Änderung)." : "an; für das Gleis liegt keine Angabe vor."}` : "Wähle einen Zug (Klick) oder nenne die Zugnummer.";
+    if (/größte|grösste|meiste|schlimmste|stärkste|am stärksten|höchste/.test(q)) {
+      const m = alle.filter((x) => x.delay != null).sort((a, b) => b.delay - a.delay)[0];
+      return m ? analyse(m).join("\n") : "Es liegen keine Verspätungswerte vor.";
+    }
+    if (/wie viele|übersicht|lage|pünktlich|wie läuft/.test(q)) {
+      const w = alle.filter((x) => x.delay != null), spät = w.filter((x) => x.delay >= TH().s1);
+      return `${alle.length} Züge unterwegs, ${spät.length} davon ab ${Math.round(TH().s1 / 60)} min verspätet. Durchschnitt ${w.length ? vtext(w.reduce((a, b) => a + b.delay, 0) / w.length) : "–"}, größte Verspätung ${w.length ? vtext(Math.max(...w.map((x) => x.delay))) : "–"}.`;
+    }
+    if (/warum|wieso|weshalb|grund|ursache|wo .*(entsteh|aufgebaut)|seit wann|woher/.test(q)) {
+      if (!z) return "Für welchen Zug? Klicke ihn an oder nenne die Zugnummer, z. B. „Warum ist 26823 verspätet?“";
+      return analyse(z).concat([warnText()]).join("\n");
+    }
+    return "Ich kann zu den Verspätungen antworten: „Warum ist Zug 26823 verspätet?“, „Wo entsteht die größte Verspätung?“, „Gibt es Warnungen?“, „Welches Gleis?“, „Wie ist die Lage?“.";
+  }
+  const log = $("assiLog");
+  function nachricht(text, art, fuss) {
+    const d = document.createElement("div"); d.className = "msg " + art; d.textContent = text;
+    if (fuss) { const s = document.createElement("small"); s.textContent = fuss; d.appendChild(s); }
+    log.appendChild(d); log.scrollTop = log.scrollHeight;
+  }
+  async function frage(text) {
+    nachricht(text, "u");
+    const basis = antworte(text);
+    nachricht(basis, "a", `Datenstand ${stand()} · Positionen berechnet (keine GPS-Messung) · regelbasiert aus den Daten, kein Sprachmodell · Ursachen sind Vermutungen`);
+    if (CFG.assistentUrl) {   // optional (UNGETESTET): Sprachmodell formuliert nur um, bekommt nur diese Fakten
+      try {
+        const r = await fetch(CFG.assistentUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ frage: text, fakten: basis, datenstand: stand() }) });
+        const j = await r.json(); if (j.antwort) nachricht(j.antwort, "a", "Sprachmodell (nur aus den obigen Fakten, Vermutung)");
+      } catch (e) { nachricht("Sprachmodell nicht erreichbar.", "a"); }
+    }
+  }
+  $("assiForm").addEventListener("submit", (e) => { e.preventDefault(); const v = $("assiIn").value.trim(); if (v) { $("assiIn").value = ""; frage(v); } });
+  $("assiChips").innerHTML = ["Warum ist der gewählte Zug verspätet?", "Wo entsteht die größte Verspätung?", "Gibt es Warnungen?", "Wie ist die Lage?"].map((c) => `<button type="button">${c}</button>`).join("");
+  $("assiChips").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) frage(b.textContent); });
+  $("assiBtn").addEventListener("click", () => { const p = $("assi"); p.hidden = !p.hidden; if (!p.hidden && !log.children.length) nachricht("Hallo, ich beantworte Fragen zu den Verspätungen der RE1 aus den geladenen Daten. Ursachen nenne ich nur, wenn die Daten etwas hergeben, und dann als Vermutung.", "a"); });
+  $("assiZu").addEventListener("click", () => { $("assi").hidden = true; });
+
+  // ---- Live: Anmeldung per SSO (OAuth 2.0), Velocity Stream Layer ----
+  const portalSharing = CFG.portalUrl + "/sharing";
+  // GitHub Pages: Seite immer unter ".../app/" (ohne index.html) laufen lassen, damit die Redirect-URI der OAuth-App eindeutig passt
+  if (/^https?:$/.test(location.protocol) && /\/index\.html$/.test(location.pathname)) history.replaceState(null, "", location.pathname.replace(/index\.html$/, "") + location.search);
+  IdentityManager.registerOAuthInfos([new OAuthInfo({ appId: CFG.appId, portalUrl: CFG.portalUrl, popup: false })]);
+  const setStatus = (t) => { $("status").textContent = t; console.log("[app] " + t); };
+  const btn = $("liveBtn");
+
+  function arcadeLabel() {
+    // nur die Zugnummer (VRS-Praefix-Kandidat); Verspaetung/Ziel stehen in der Liste
+    return `var m = ${JSON.stringify(NR)};\nreturn IIf(HasKey(m, $feature.trip_id), m[$feature.trip_id], "Nr. ?");`;
+  }
+  const sym = (c) => ({ type: "simple-marker", style: "triangle", size: 16, color: c, outline: { color: TH().rand, width: 1.5 } });
+  const streamRenderer = () => ({ type: "class-breaks", field: "delay_s", visualVariables: [{ type: "rotation", field: "bearing", rotationType: "geographic" }, { type: "size", valueExpression: "$view.scale", stops: [{ value: 600000, size: 16 }, { value: 3000000, size: 11 }, { value: 12000000, size: 7 }] }], defaultSymbol: sym(TH().ohne), classBreakInfos: [
+    { minValue: -1e9, maxValue: TH().s1 - 1, symbol: sym(TH().ok) }, { minValue: TH().s1, maxValue: TH().s2 - 1, symbol: sym(TH().warn) }, { minValue: TH().s2, maxValue: 1e9, symbol: sym(TH().stark) }] });
+  const streamLabels = () => [];   // keine Beschriftung an den Zugpunkten (Wunsch jego)
+  let streamLayer = null, netzLayer = null, bstLayer = null;
+
+  async function startLive() {
+    btn.disabled = true;
+    try {
+      setStatus("Live: Anmeldung prüfen …");
+      try { await IdentityManager.checkSignInStatus(portalSharing); }
+      catch { sessionStorage.setItem("jzj_live", "1"); setStatus("Live: Weiterleitung zur SSO-Anmeldung …"); await IdentityManager.getCredential(portalSharing); return; }
+      sessionStorage.setItem("jzj_live", "1");
+      // DB Netz (InfraGO, aufbereitet): Streckennetz + Betriebsstellen unter den Zuegen (nur nach Anmeldung lesbar)
+      try {
+        const netz = new FeatureLayer({ url: CFG.netzUrl + "/0", title: "DB Netz – Streckennetz", opacity: 0.8,
+          outFields: ["streckennummer", "streckenkurzname", "elektrifizierung", "gleisanzahl", "geschwindigkeit_kmh", "datenstand"],
+          renderer: { type: "simple", symbol: { type: "simple-line", color: [121, 184, 255, 0.55], width: 1.2 } }});
+        const bst = new FeatureLayer({ url: CFG.netzUrl + "/1", title: "DB Netz – Betriebsstellen", minScale: 600000,
+          outFields: ["bezeichnung", "kuerzel", "art_lang", "streckennummer"],
+          renderer: { type: "simple", symbol: { type: "simple-marker", size: 4, color: "#DDE6F5", outline: { color: "#10192B", width: 0.5 } } },
+          labelingInfo: [{ labelExpressionInfo: { expression: "$feature.bezeichnung" }, labelPlacement: "above-right", minScale: 250000,
+            symbol: { type: "text", color: "#DDE6F5", haloColor: "#10192B", haloSize: 1.5, font: { size: 9 } } }]});
+        netzLayer = netz; bstLayer = bst; netzFarbe();
+        viewEl.map.addMany([netz, bst], 0);   // unterhalb der Zuege
+        setStatus("Live: Netz geladen, Stream verbinden …");
+      } catch (e) { console.warn("[app] DB Netz nicht geladen:", e?.message); }
+      setStatus("Live: Stream verbinden …");
+      const optionen = { maximumTrackPoints: 1, purgeOptions: { displayCount: 4000 }, title: "Zugpositionen (Live-Stream)", popupEnabled: false,
+        renderer: streamRenderer(), labelingInfo: streamLabels() };
+      let stream;
+      try { stream = new StreamLayer({ url: CFG.streamUrl, ...optionen }); await stream.load(); }
+      catch (e1) {
+        console.warn("[app] StreamLayer per URL fehlgeschlagen, versuche Portal-Item:", e1?.message);
+        stream = await Layer.fromPortalItem({ portalItem: { id: CFG.streamItemId, portal: { url: CFG.portalUrl } } });
+        Object.assign(stream, optionen); await stream.load();
+      }
+      zuege.clear(); gewaehlt = null; dirty = true; quelle = "live";
+      viewEl.map.removeMany([snapshotLayer, snapBadge]); viewEl.map.add(stream); viewEl.map.add(badgeLayer); streamLayer = stream;
+      const lv = await view.whenLayerView(stream);
+      reactiveUtils.watch(() => lv.connectionStatus, (s) => setStatus("Live: Stream " + (s === "connected" ? "verbunden" : s ?? "unbekannt")), { initial: true });
+      let erst = true;
+      lv.on("data-received", (e) => {
+        const a = e.attributes || e.feature?.attributes; if (!a) return;
+        if (erst) { erst = false; console.log("[app] erstes Ereignis:", JSON.stringify(a)); }
+        const lon = a.lon ?? e.geometry?.longitude ?? e.geometry?.x, lat = a.lat ?? e.geometry?.latitude ?? e.geometry?.y;
+        if (lon == null || lat == null) return;
+        const z = { key: a.trip_id, nr: NR[a.trip_id] || "unbekannt", nrq: NR[a.trip_id] ? "VRS-trip_id-Präfix, unbestätigt" : "keine Zuordnung", delay: a.delay_s,
+          von: null, nach: a.destination, next: a.next_stop, nextId: a.next_stop_id, last: a.last_stop, linie: a.linie, status: a.status,
+          stand: a.datenstand ? new Date(Number(a.datenstand)).toLocaleString("de-DE") : (a.ts ? new Date(a.ts).toLocaleString("de-DE") : "–"),
+          art: "replay: " + (a.replay ?? "?") + (a.quality ? ", Qualität " + a.quality : ""),
+          geom: { type: "point", longitude: lon, latitude: lat }, seen: Date.now() };
+        zuege.set(z.key, z); setzeBadge(z); dirty = true; folgeNach(z);
+        if (z.key === gewaehlt) zeigePopup(z);      // Popup folgt dem Zug
+      });
+      setInterval(() => { const jetzt = Date.now(); for (const [k, z] of zuege) if (jetzt - z.seen > 600000) { zuege.delete(k); const bg = badges.get(k); if (bg) { badgeLayer.remove(bg); badges.delete(k); } dirty = true; } }, 30000);
+      $("hinweis").innerHTML = "<b>Live-Stream</b> (Velocity, Entwurf). Positionen sind berechnet, keine GPS-Messung. Ob die Daten Replay sind, steht je Zug im Popup. Zugnummer = VRS-trip_id-Präfix, unbestätigt.";
+      btn.style.display = "none";
+    } catch (e) {
+      console.error("[app] Live-Fehler", e);
+      setStatus("Live: Fehler – " + (e?.message || e) + " (Momentaufnahme bleibt)");
+      btn.disabled = false;
+    }
+  }
+  btn.addEventListener("click", startLive);
+
+  // ---- Darstellung wechseln: Dunkel (Standard) <-> DB ----
+  function netzFarbe() {
+    if (netzLayer) netzLayer.renderer = { type: "simple", symbol: { type: "simple-line", color: TH().netz, width: 1.2 } };
+    if (bstLayer) {
+      bstLayer.renderer = { type: "simple", symbol: { type: "simple-marker", size: 4, color: TH().bst, outline: { color: TH().halo, width: 0.5 } } };
+      bstLayer.labelingInfo = [{ labelExpressionInfo: { expression: "$feature.bezeichnung" }, labelPlacement: "above-right", minScale: 250000,
+        symbol: { type: "text", color: TH().bst, haloColor: TH().halo, haloSize: 1.5, font: { size: 9 } } }];
+    }
+  }
+  function wendeThemaAn() {
+    document.body.classList.toggle("db", thema === "db");
+    $("themaBtn").textContent = "Darstellung: " + TH().name;
+    localStorage.setItem("jzj_thema", thema);
+    viewEl.map.basemap = basemapFuer(TH().basemap);
+    zeichneSnapshot(); zeichneRe1(); netzFarbe(); for (const z of zuege.values()) if (quelle === "live") setzeBadge(z);
+    if (streamLayer) { streamLayer.renderer = streamRenderer(); streamLayer.labelingInfo = streamLabels(); }
+    dirty = true;
+  }
+  $("themaBtn").addEventListener("click", () => { thema = thema === "db" ? "dark" : "db"; wendeThemaAn(); });
+  wendeThemaAn();
+  // Rueckkehr von der SSO-Anmeldung: automatisch weiter
+  if (sessionStorage.getItem("jzj_live") === "1") IdentityManager.checkSignInStatus(portalSharing).then(startLive, () => {});
+
+  // Startansicht: ganz NRW (Strecken und Zuege); per ?zug=<Nr> direkt auswaehlen
+  await view.goTo({ center: [7.65, 51.45], zoom: 8 }, { animate: false }).catch(() => {});   // ganz NRW (Zoomstufe 8)
+  const vor = new URLSearchParams(location.search).get("zug");
+  const z0 = vor && [...zuege.values()].find((z) => z.nr === vor);
+  if (z0) waehle(z0.key, new URLSearchParams(location.search).get("folgen") === "1");   // ?zug=<Nr>&folgen=1: zoomen und folgen  // Testlink: ?frage=<Text> oeffnet den Assistenten und stellt die Frage
+  { const fq = new URLSearchParams(location.search).get("frage"); if (fq) { $("assiBtn").click(); frage(fq); } }
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

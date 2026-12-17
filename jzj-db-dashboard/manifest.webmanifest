@@ -1,0 +1,12 @@
+﻿{
+  "name": "Jeder Zug. Jetzt.",
+  "short_name": "Zug. Jetzt.",
+  "description": "Lagebild Züge unterwegs (Replay-Momentaufnahme, berechnete Positionen)",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#10192B",
+  "theme_color": "#10192B",
+  "icons": [ { "src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png" } ]
+}
