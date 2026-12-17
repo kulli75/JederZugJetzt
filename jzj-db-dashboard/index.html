@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="de">
 <head>
 <meta charset="utf-8">
@@ -52,7 +52,10 @@
   #liste { flex: 1 1 auto; }
   .sw { float: right; font-size: 11px; text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--sek); cursor: pointer; }
   .warn[hidden] { display: none; }
-  .bauk { position: absolute; left: 10px; bottom: 34px; width: 340px; max-height: 42%; z-index: 5; display: flex; flex-direction: column; background: var(--blau); border: 1px solid var(--rand); border-top: 3px solid #F28C00; border-radius: 8px; box-shadow: 0 4px 18px rgba(0,0,0,.4); font-size: 12.5px; color: var(--sek); }
+  .baubtn { position: absolute; left: 10px; bottom: 34px; z-index: 5; background: var(--blau); color: var(--sek); border: 1px solid var(--rand); border-left: 3px solid #F28C00; border-radius: 8px; padding: 7px 12px; font: 600 12.5px inherit; cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.35); }
+  .baubtn[hidden] { display: none; } .baubtn b { background: #F28C00; color: #10192B; border-radius: 9px; padding: 0 7px; margin-left: 4px; } .baubtn.an { border-color: #F28C00; }
+  .bauk header button { background: transparent; border: 0; color: inherit; font-size: 18px; cursor: pointer; }
+  .bauk { position: absolute; left: 10px; bottom: 74px; width: 340px; max-height: 42%; z-index: 5; display: flex; flex-direction: column; background: var(--blau); border: 1px solid var(--rand); border-top: 3px solid #F28C00; border-radius: 8px; box-shadow: 0 4px 18px rgba(0,0,0,.4); font-size: 12.5px; color: var(--sek); }
   .bauk[hidden] { display: none; } .bauk header { padding: 8px 12px 6px; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 700; color: var(--netz); text-transform: uppercase; letter-spacing: .04em; font-size: 11.5px; }
   .bauk .sw { float: none; white-space: nowrap; } #bauliste { overflow: auto; padding-bottom: 6px; } #bauliste .stand { padding: 0 12px 6px; font-size: 11px; }
   .warn { border-top: 1px solid var(--rand); max-height: 22%; overflow: auto; padding-bottom: 8px; }
@@ -60,6 +63,7 @@
   .umstk[hidden] { display: none; } .umstk header { padding: 8px 12px 6px; display: flex; justify-content: space-between; align-items: center; font-weight: 700; color: var(--netz); text-transform: uppercase; letter-spacing: .05em; font-size: 12px; }
   body.db .umstk header { background: transparent; color: #646973; } .umstk header button { background: transparent; border: 0; color: inherit; font-size: 18px; cursor: pointer; }
   #umstListe { overflow: auto; padding-bottom: 6px; } #umstListe .stand { padding: 2px 12px 6px; font-size: 11.5px; }
+  .taxi { margin: 0 12px 6px; padding: 8px 10px; border-radius: 6px; background: rgba(242,165,65,.14); border: 1px solid rgba(242,165,65,.4); font-size: 13px; color: var(--sek); } body.db .taxi { background: #FFF4D6; border-color: #F0A000; color: #282D37; } .taxi .u { display: block; font-size: 11px; opacity: .8; }
   .ui { display: grid; grid-template-columns: 46px 1fr auto; gap: 8px; margin: 0; padding: 5px 12px; align-items: center; border-top: 1px solid var(--rand); }
   .ui .zt { font-weight: 700; color: var(--glow); font-size: 14px; } body.db .ui .zt { color: #282D37; } .ui .u { font-size: 11.5px; color: var(--sek); }
   .ui .bd { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px; color: #fff; white-space: nowrap; }
@@ -71,7 +75,7 @@
   .kartenbox { position: relative; } .folgebar { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 5; background: var(--blau); color: var(--sek); border: 1px solid var(--akzent); border-radius: 18px; padding: 5px 6px 5px 14px; font-size: 12.5px; display: flex; gap: 10px; align-items: center; box-shadow: 0 2px 10px rgba(0,0,0,.3); }
   .assi { position: absolute; right: 10px; bottom: 28px; width: 360px; height: 420px; max-height: 80%; z-index: 6; display: flex; flex-direction: column; background: var(--blau); border: 1px solid var(--akzent); border-radius: 10px; box-shadow: 0 4px 18px rgba(0,0,0,.4); }
   .assi[hidden] { display: none; } .assi header { padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; font-weight: 700; border-bottom: 1px solid var(--rand); color: var(--sek); }
-  body.db .assi header { background: transparent; color: #282D37; } .assi header button { background: transparent; border: 0; color: inherit; font-size: 18px; cursor: pointer; }
+  #assiKi { font-size: 11px !important; border: 1px solid var(--rand) !important; border-radius: 10px; padding: 1px 7px; margin-right: 6px; opacity: .7; } #assiKi.an { background: var(--akzent) !important; color: #10192B; opacity: 1; }  body.db .assi header { background: transparent; color: #282D37; } .assi header button { background: transparent; border: 0; color: inherit; font-size: 18px; cursor: pointer; }
   #assiLog { flex: 1; overflow: auto; padding: 8px 10px; font-size: 12.5px; line-height: 1.45; }
   .msg { margin: 6px 0; padding: 7px 9px; border-radius: 8px; max-width: 92%; white-space: pre-wrap; } .msg.u { background: var(--akzent); color: #fff; margin-left: auto; } body:not(.db) .msg.u { color: #10192B; }
   .msg.a { background: var(--navy); color: var(--sek); } .msg small { display: block; margin-top: 4px; opacity: .75; font-size: 11px; }
@@ -100,7 +104,8 @@
     .kpi { padding: 2px 12px 8px; } .kpi b { font-size: 17px; } .kpi div { padding: 4px 6px; }
     .zug { padding: 11px 8px; } .artwahl button { padding: 8px 12px; font-size: 13px; }
     .umstk { left: 8px; right: 8px; width: auto; top: 54px; max-height: calc(100% - var(--sheet) - 70px); }
-    .bauk { left: 8px; right: 8px; width: auto; bottom: calc(var(--sheet) + 8px); max-height: 30%; } .bauk header { cursor: pointer; } .bauk.zu #bauliste { display: none; } .bauk header::before { content: "▾"; margin-right: 6px; } .bauk.zu header::before { content: "▸"; }
+    .baubtn { left: 8px; bottom: calc(var(--sheet) + 8px); }
+    .bauk { left: 8px; right: 8px; width: auto; bottom: calc(var(--sheet) + 52px); max-height: 30%; }
     .folgebar { top: 8px; max-width: calc(100% - 70px); font-size: 12px; }
     .assi { left: 8px; right: 8px; width: auto; bottom: calc(var(--sheet) + 8px); height: 52vh; }
     .assi input { font-size: 16px; }   /* >=16px verhindert das automatische Zoomen in iOS-Safari */
@@ -153,12 +158,13 @@
   <section class="kartenbox">
     <arcgis-map id="karte" center="7.65,51.45" zoom="8"><arcgis-zoom slot="top-left"></arcgis-zoom></arcgis-map>
     <div id="assi" class="assi" hidden>
-      <header><span>Assistent · Verspätungen</span><button id="assiZu" title="schließen">×</button></header>
+      <header><span>Assistent · Verspätungen</span><span><button id="assiKi" title="Sprachmodell-Brücke einstellen">KI</button><button id="assiZu" title="schließen">×</button></span></header>
       <div id="assiLog"></div>
       <div class="chips" id="assiChips"></div>
       <form id="assiForm"><input id="assiIn" placeholder="z. B. Warum ist der Zug verspätet?" autocomplete="off"><button type="submit">Fragen</button></form>
     </div>
-    <div id="bauKarte" class="bauk" hidden><header><span id="bauTitel">Baustellen &amp; Sperrungen in der Region</span><label class="sw"><input type="checkbox" id="bauAn" checked> Layer</label></header><div id="bauliste"></div></div>
+    <button id="bauBtn" class="baubtn" hidden title="Baustellen und Sperrungen in der Region anzeigen">🚧 Baustellen <b>0</b></button>
+    <div id="bauKarte" class="bauk" hidden><header><span id="bauTitel">Baustellen &amp; Sperrungen in der Region</span><label class="sw"><input type="checkbox" id="bauAn" checked> Layer</label><button id="bauZu" title="schließen">×</button></header><div id="bauliste"></div></div>
     <div id="umstKarte" class="umstk" hidden><header><span id="umstTitel">Umstiege</span><button id="umstZu" title="schließen">×</button></header><div id="umstListe"></div></div>
     <div id="folgeBar" class="folgebar" hidden><span id="folgeText"></span><button id="folgeEnde">Folgen beenden</button></div>
   </section>
@@ -183,7 +189,7 @@
 
   const CFG = {
     portalUrl: "https://sandbox-esridech.maps.arcgis.com",
-    appId: "ChkfNvSTgXvk55TS",   // oeffentliche Client-ID (OAuth 2.0, eigenes App-Item von jego in der Sandbox, kein Geheimnis); Redirect-URIs http://localhost:5173/ und http://localhost:5173
+    appId: "ChkfNvSTgXvk55TS",   // oeffentliche Client-ID (OAuth 2.0, App-Item von lku in der Sandbox, kein Geheimnis); Redirect-URIs: GitHub-Pages-Adressen (kulli75.github.io/JederZugJetzt/...), jeweils mit "/" am Ende eintragen
     streamUrl: "https://eu1-iot.arcgis.com/standard/a0sekylfyspuwdkh/streams/arcgis/rest/services/JZJ_Zugpositionen_RE1_Receiver/StreamServer",
     streamItemId: "5823fc31381e4560a85f7318fbc4162f",
     assistentUrl: "",   // optional: Endpunkt eines Sprachmodells (leer = Assistent nur regelbasiert); keine Schluessel in dieser Datei
@@ -338,8 +344,10 @@
   }
   setInterval(() => { if (dirty) { dirty = false; liste(); } }, 1000);
   reactiveUtils.watch(() => view.stationary, (s) => { if (s) dirty = true; });
-  $("bauKarte").querySelector("header").addEventListener("click", (e) => { if (matchMedia("(max-width: 820px)").matches && !e.target.closest("label")) $("bauKarte").classList.toggle("zu"); });
-  if (matchMedia("(max-width: 820px)").matches) $("bauKarte").classList.add("zu");   // Mobil: Baustellen eingeklappt, Antippen klappt auf
+  let bauOffen = false;   // Baustellen-Liste nur auf Knopfdruck, kein Dauer-Popup
+  window.bauSchalten = (auf) => { bauOffen = auf; $("bauBtn").classList.toggle("an", auf); bauListe(); };
+  $("bauBtn").addEventListener("click", () => window.bauSchalten(!bauOffen));
+  $("bauZu").addEventListener("click", () => window.bauSchalten(false));
   $("griff").addEventListener("click", () => document.body.classList.toggle("sheetklein"));
   if (matchMedia("(max-width: 820px)").matches) document.body.classList.add("sheetklein");   // Mobil: Karte zuerst, Liste per Griff aufziehen
   $("artWahl").addEventListener("click", (e) => { const a = e.target.dataset?.a; if (!a) return; artFilter = a; for (const b of $("artWahl").children) b.classList.toggle("an", b.dataset.a === a); dirty = true; });
@@ -412,10 +420,13 @@
   }
   function bauListe() {
     const el = $("bauliste");
-    if (!BAU) { $("bauKarte").hidden = true; return; }
+    if (!BAU) { $("bauKarte").hidden = true; $("bauBtn").hidden = true; return; }
     const inReg = BAU.features.filter((f) => geoImAusschnitt(f.geometry));
-    $("bauKarte").hidden = !inReg.length;   // Widget nur, wenn es im Kartenausschnitt Meldungen gibt
+    $("bauBtn").hidden = !inReg.length;   // Knopf nur, wenn es im Kartenausschnitt Meldungen gibt
+    $("bauBtn").querySelector("b").textContent = inReg.length;
+    $("bauKarte").hidden = !inReg.length || !bauOffen;
     $("bauTitel").textContent = `Baustellen & Sperrungen in der Region (${inReg.length})`;
+    if (!bauOffen) return;
     const alter = Math.round((Date.now() - new Date(BAU.datenstand_utc)) / 60000);
     el.innerHTML = `<div class="stand">Datenstand ${esc(warnZeit(BAU.datenstand_utc))}${alter > 60 ? ` · <b style="color:var(--glow)">${alter} min alt</b>` : ""} · gtfs.de-Meldungen, Abschnitt per Ortsnamen zugeordnet (Vermutung), unvollständig – kein amtlicher Sperrungsstand</div>`;
     for (const f of inReg.slice().sort((a, b) => (a.properties.art === "Bau/Sperrung" ? -1 : 1))) {
@@ -489,18 +500,59 @@
     return { bf, an, minS, minM, annahme: bf.min_s == null, zeilen };
   }
   let umstZu = null;   // Zug, fuer den die Karte geschlossen wurde
+  // ---- Mobilitaet am Bahnhof: Taxi, Carsharing, Bikesharing. Standorte statisch aus OpenStreetMap (poi.js, build_poi.py), Fussweg = Luftlinie x 1,3 bei 5 km/h (Naeherung, kein Routing).
+  //      Nextbike live: Raeder je Station per nextbike-live.json (oeffentlich, CORS). Carsharing/Taxi: KEINE Echtzeit-Verfuegbarkeit. ----
+  let KO = null, KO_KEYS = null, POI = null, koLaedt = false; const nbCache = new window.Map();
+  function ladeKO() {
+    if (KO || koLaedt) return; koLaedt = true;
+    const lade = (src) => new Promise((ok) => { const s = document.createElement("script"); s.src = src; s.onload = () => ok(true); s.onerror = () => ok(false); document.head.appendChild(s); });
+    Promise.all([lade("halte_koord.js"), lade("poi.js")]).then(() => {
+      KO = window.JZJ_KOORD || {}; POI = window.JZJ_POI?.n || null; KO_KEYS = new window.Map(Object.keys(KO).map((k) => [normHalt(k), k])); koLaedt = false; umstiegeZeigen();
+    });
+  }
+  const meter = (a, b) => { const R = 6371000, r = Math.PI / 180, dLa = (b[1] - a[1]) * r, dLo = (b[0] - a[0]) * r; const h = Math.sin(dLa / 2) ** 2 + Math.cos(a[1] * r) * Math.cos(b[1] * r) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+  const fussMin = (d) => Math.max(1, Math.ceil(d * 1.3 / 83.3));
+  async function nextbikeSuche(key, koord) {
+    nbCache.set(key, { s: "laedt", t: Date.now() });
+    try {
+      const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 12000);
+      const res = await fetch(`https://api.nextbike.net/maps/nextbike-live.json?lat=${koord[1]}&lng=${koord[0]}&distance=600`, { signal: ctl.signal }); clearTimeout(to);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const orte = [];
+      for (const c of (await res.json()).countries || []) for (const ci of c.cities || []) for (const p of ci.places || []) if (p.spot && p.active_place !== 0) orte.push({ d: meter(koord, [p.lng, p.lat]), n: p.bikes_available_to_rent ?? p.bikes ?? 0, name: p.name || "", netz: c.name || "nextbike" });
+      orte.sort((a, b) => a.d - b.d);
+      const mitRad = orte.find((o) => o.n > 0), erste = orte[0];
+      nbCache.set(key, { s: "ok", t: Date.now(), o: mitRad || erste || null, anz: orte.length, frei: !!mitRad });
+    } catch (e) { nbCache.set(key, { s: "fehler", t: Date.now() }); console.warn("[app] nextbike:", e?.message); }
+    umstiegeZeigen();
+  }
+  function mobiHtml(halt, ankMin) {
+    const kopf = `<div class="taxi">`, fuss = `</div>`;
+    if (!KO) { ladeKO(); return kopf + "Mobilität am Bahnhof wird geladen …" + fuss; }
+    const key = KO_KEYS.get(normHalt(halt)), koord = key ? KO[key] : null;
+    if (!koord) return kopf + "Taxi, Carsharing, Bikesharing: keine Koordinate des Bahnhofs vorhanden." + fuss;
+    const p = POI?.[key] || {}, z = [];
+    z.push(p.taxi ? `🚕 <b>Taxi: ca. ${fussMin(p.taxi[0])} min zu Fuß</b>${p.taxi[1] ? " · " + esc(p.taxi[1]) : ""} <span class="u">(${p.taxi[0]} m${ankMin != null ? ", am Stand frühestens ca. " + hm(ankMin + fussMin(p.taxi[0])) : ""})</span>` : `🚕 Kein Taxistand in OpenStreetMap im Umkreis von 800 m.`);
+    z.push(p.car ? `🚗 <b>Carsharing: ca. ${fussMin(p.car[0])} min zu Fuß</b>${p.car[1] ? " · " + esc(p.car[1]) : ""} <span class="u">(${p.car[0]} m, Standort, keine Verfügbarkeit)</span>` : `🚗 Kein Carsharing-Standort in OpenStreetMap im Umkreis von 800 m.`);
+    let nb = nbCache.get(key);
+    if (!nb || (nb.s === "fehler" || nb.s === "ok") && Date.now() - nb.t > 60000) { nextbikeSuche(key, koord); nb = nbCache.get(key); }   // live, alle 60 s neu
+    if (nb?.s === "ok" && nb.o) z.push(`🚲 <b>nextbike: ${nb.frei ? nb.o.n + " Rad" + (nb.o.n === 1 ? "" : "räder") + " frei" : "kein Rad frei"}</b> · ca. ${fussMin(nb.o.d)} min zu Fuß <span class="u">(${esc(nb.o.name)}, ${Math.round(nb.o.d)} m, Live-Stand ${new Date(nb.t).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })})</span>`);
+    else if (p.bike) z.push(`🚲 <b>Bikesharing: ca. ${fussMin(p.bike[0])} min zu Fuß</b>${p.bike[1] ? " · " + esc(p.bike[1]) : ""} <span class="u">(${p.bike[0]} m, ${nb?.s === "laedt" ? "Live-Stand wird geladen" : "Standort, keine Verfügbarkeit"})</span>`);
+    else z.push(nb?.s === "laedt" ? `🚲 Bikesharing wird gesucht …` : `🚲 Keine nextbike-Station im Umkreis von 600 m${nb?.s === "fehler" ? " (Live-Abruf nicht möglich)" : ""}.`);
+    return kopf + z.join("<br>") + `<div class="u">Standorte: © OpenStreetMap-Mitwirkende (ODbL); nextbike live. Fußweg = Luftlinie × 1,3, 5 km/h.</div>` + fuss;
+  }
   function umstiegeZeigen() {
     const box = $("umstKarte"), el = $("umstListe"), z = zuege.get(gewaehlt);
     if (!z || umstZu === gewaehlt) { box.hidden = true; return; }
-    const r = umstiege(z);
+    const r = umstiege(z), taxi = mobiHtml(z.next, r?.an?.min);
     box.hidden = false; $("umstTitel").textContent = `Umstiege in ${kurz(z.next)}`;
-    if (!r && deLaedt) { el.innerHTML = `<div class="stand">Fahrplan wird geladen …</div>`; return; }
-    if (!r) { el.innerHTML = `<div class="stand">Für ${esc(kurz(z.next))} liegen keine Umstiegsdaten vor.</div>`; return; }
+    if (!r && deLaedt) { el.innerHTML = taxi + `<div class="stand">Fahrplan wird geladen …</div>`; return; }
+    if (!r) { el.innerHTML = taxi + `<div class="stand">Für ${esc(kurz(z.next))} liegen keine Umstiegsdaten vor.</div>`; return; }
     const farbeU = { ok: "#1E8E3E", knapp: "#F28C00", nein: "#E5484D" }, txt = { ok: "erreichbar", knapp: "knapp", nein: "zu knapp" };
-    el.innerHTML = `<div class="stand">Zug ${esc(z.nr)} an um ca. <b>${hm(r.an.min)}</b> (${esc(r.an.quelle)}). Mindest-Umsteigezeit <b>${r.minM} min</b> ${r.annahme ? "(Annahme, kein Fahrplanwert)" : "(Fahrplan)"}.</div>` +
+    el.innerHTML = taxi + `<div class="stand">Zug ${esc(z.nr)} an um ca. <b>${hm(r.an.min)}</b> (${esc(r.an.quelle)}). Mindest-Umsteigezeit <b>${r.minM} min</b> ${r.annahme ? "(Annahme, kein Fahrplanwert)" : "(Fahrplan)"}.</div>` +
       (r.zeilen.length ? r.zeilen.map((a) => `<div class="ui"><span class="zt">${esc(a.t)}</span><div><b>${esc(a.linie)}</b> → ${esc(kurz(a.ziel))}<div class="u">${a.gleis ? "Gleis " + esc(a.gleis) + " · " : ""}Umstieg ${a.u} min</div></div><span class="bd" style="background:${farbeU[a.status]}">${txt[a.status]}</span></div>`).join("")
         : `<div class="stand">In den nächsten 35 min fährt hier kein Anschlusszug (Sollfahrplan).</div>`) +
-      `<div class="stand">Nur Sollzeiten der Anschlusszüge, keine Echtzeit.</div>`;
+      `<div class="stand">Nur Sollzeiten der Anschlusszüge, keine Echtzeit. Taxistände: © OpenStreetMap-Mitwirkende (ODbL), Fußweg = Luftlinie × 1,3 bei 5 km/h, keine Wartezeit.</div>`;
   }
   $("umstZu").onclick = () => { umstZu = gewaehlt; umstiegeZeigen(); };  setInterval(umstiegeZeigen, 5000);
   umstiegeZeigen();
@@ -558,17 +610,47 @@
     if (fuss) { const s = document.createElement("small"); s.textContent = fuss; d.appendChild(s); }
     log.appendChild(d); log.scrollTop = log.scrollHeight;
   }
+  // ---- Sprachmodell (optional): Endpunkt = dünne Brücke (llm_bruecke.py), der Schlüssel liegt NUR dort (.env), nie in der App. ----
+  // Reihenfolge: ?llm=<URL> > localStorage "jzj_llm_url" > CFG.assistentUrl. Es gehen nur Fakten aus den Daten raus (keine Tokens, keine Personendaten), höchstens ein Aufruf je Frage.
+  const llmOk = (u) => /^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(u);
+  const llmUrl = () => { const u = new URLSearchParams(location.search).get("llm") || localStorage.getItem("jzj_llm_url") || CFG.assistentUrl || ""; return llmOk(u) ? u : ""; };
+  function kontextBauen(basis) {
+    const alle = [...zuege.values()], w = alle.filter((x) => x.delay != null), z = zuege.get(gewaehlt);
+    return {
+      datenstand: stand(), hinweis: "Positionen sind berechnet (keine GPS-Messung); Verspätungen aus gtfs.de-Echtzeit; Replay/Momentaufnahme möglich",
+      lage: { zuege: alle.length, schwelle_min: Math.round(TH().s1 / 60), verspaetet: w.filter((x) => x.delay >= TH().s1).length, durchschnitt: w.length ? vtext(w.reduce((a, b) => a + b.delay, 0) / w.length) : null, groesste: w.length ? vtext(Math.max(...w.map((x) => x.delay))) : null },
+      gewaehlter_zug: z ? { nr: z.nr, linie: z.linie, nach: kurz(z.nach), verspaetung: vtext(z.delay), naechster_halt: kurz(z.next), verlauf: analyse(z) } : null,
+      warnungen: warnText(), baustellen: (BAU?.features || []).filter((f) => geoImAusschnitt(f.geometry)).slice(0, 8).map((f) => `${f.properties.art}: ${f.properties.von} – ${f.properties.nach} (${f.properties.meldung || ""})`),
+      regelbasierte_antwort: basis
+    };
+  }
+  async function llmFrage(text, basis) {
+    const url = llmUrl(); if (!url) return;
+    const kontext = kontextBauen(basis), wait = document.createElement("div"); wait.className = "msg a"; wait.textContent = "Sprachmodell formuliert …"; log.appendChild(wait); log.scrollTop = log.scrollHeight;
+    try {
+      const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 30000);
+      const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ frage: text.slice(0, 300), kontext }), signal: ctl.signal }); clearTimeout(to);
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const j = await r.json(); if (!j.antwort) throw new Error("leere Antwort");
+      const fakten = JSON.stringify(kontext).replace(/\./g, ","), fremd = (String(j.antwort).match(/\d+(?:[.,]\d+)?/g) || []).filter((n) => !fakten.includes(n.replace(".", ",")));   // Zahlen, die nicht in den Fakten stehen
+      wait.textContent = j.antwort; const s = document.createElement("small");
+      s.textContent = `Sprachmodell${j.modell ? " (" + j.modell + ")" : ""} · formuliert nur aus den Fakten, Datenstand ${stand()} · Ursachen sind Vermutungen` + (fremd.length ? ` · ⚠ enthält Zahlen, die nicht in den Daten stehen: ${[...new Set(fremd)].slice(0, 5).join(", ")} – bitte der regelbasierten Antwort oben trauen` : "");
+      wait.appendChild(s);
+    } catch (e) { wait.textContent = "Sprachmodell nicht erreichbar – oben steht die regelbasierte Antwort aus den Daten."; console.warn("[app] Sprachmodell:", e?.message); }
+    log.scrollTop = log.scrollHeight;
+  }
   async function frage(text) {
     nachricht(text, "u");
     const basis = antworte(text);
-    nachricht(basis, "a", `Datenstand ${stand()} · Positionen berechnet (keine GPS-Messung) · regelbasiert aus den Daten, kein Sprachmodell · Ursachen sind Vermutungen`);
-    if (CFG.assistentUrl) {   // optional (UNGETESTET): Sprachmodell formuliert nur um, bekommt nur diese Fakten
-      try {
-        const r = await fetch(CFG.assistentUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ frage: text, fakten: basis, datenstand: stand() }) });
-        const j = await r.json(); if (j.antwort) nachricht(j.antwort, "a", "Sprachmodell (nur aus den obigen Fakten, Vermutung)");
-      } catch (e) { nachricht("Sprachmodell nicht erreichbar.", "a"); }
-    }
+    nachricht(basis, "a", `Datenstand ${stand()} · Positionen berechnet (keine GPS-Messung) · regelbasiert aus den Daten${llmUrl() ? "" : ", kein Sprachmodell"} · Ursachen sind Vermutungen`);
+    await llmFrage(text, basis);
   }
+  $("assiKi").addEventListener("click", () => {
+    const u = prompt("Adresse der Sprachmodell-Brücke (https://… oder http://localhost:…). Leer = aus. Keine Schlüssel eintragen.", localStorage.getItem("jzj_llm_url") || "");
+    if (u === null) return; if (u && !llmOk(u)) { alert("Nur https:// oder http://localhost erlaubt."); return; }
+    u ? localStorage.setItem("jzj_llm_url", u) : localStorage.removeItem("jzj_llm_url"); $("assiKi").classList.toggle("an", !!llmUrl());
+  });
+  $("assiKi").classList.toggle("an", !!llmUrl());
   $("assiForm").addEventListener("submit", (e) => { e.preventDefault(); const v = $("assiIn").value.trim(); if (v) { $("assiIn").value = ""; frage(v); } });
   $("assiChips").innerHTML = ["Warum ist der gewählte Zug verspätet?", "Wo entsteht die größte Verspätung?", "Gibt es Warnungen?", "Wie ist die Lage?"].map((c) => `<button type="button">${c}</button>`).join("");
   $("assiChips").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) frage(b.textContent); });
@@ -685,6 +767,8 @@
 </script>
 </body>
 </html>
+
+
 
 
 
