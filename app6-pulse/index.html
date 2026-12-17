@@ -1,47 +1,132 @@
 <!doctype html>
 <html lang="de">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Jeder Zug. Jetzt. – Startseite</title>
-<style>
-  :root { --bg:#10192B; --fl:#14233C; --linie:#2B4A7A; --text:#FFFFFF; --sek:#DDE6F5; --orange:#F2A541; --glow:#FFB75A; --lab:#79B8FF; }
-  * { box-sizing:border-box; } body { margin:0; min-height:100%; background:radial-gradient(1200px 700px at 30% 0%, #14284a 0%, var(--bg) 60%); color:var(--text); font-family:"Avenir Next","Segoe UI",system-ui,sans-serif; padding:40px 32px; }
-  h1 { margin:0; font-size:44px; } h1 span { color:var(--orange); } .sub { color:var(--lab); font-size:17px; margin:4px 0 28px; }
-  .raster { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px; max-width:1200px; }
-  a.karte { display:block; text-decoration:none; color:inherit; background:rgba(20,35,60,.86); border:1px solid var(--linie); border-radius:14px; padding:20px 22px; transition:border-color .15s, transform .15s; }
-  a.karte:hover, a.karte:focus-visible { border-color:var(--orange); transform:translateY(-2px); outline:none; }
-  a.karte h2 { margin:0 0 6px; font-size:20px; } a.karte p { margin:0 0 12px; color:var(--sek); font-size:14px; line-height:1.5; }
-  .url { font-size:12px; color:var(--lab); font-family:Consolas,monospace; } .tag { display:inline-block; font-size:10px; letter-spacing:.08em; text-transform:uppercase; border:1px solid var(--linie); border-radius:999px; padding:1px 9px; color:var(--glow); margin-bottom:8px; }
-  .hinweis { max-width:1200px; margin-top:28px; font-size:12.5px; color:var(--sek); line-height:1.6; opacity:.9; }
-  .hinweis b { color:var(--glow); }
-</style>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#10192B" />
+  <title>Jeder Zug. Jetzt. – Pulse</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;800&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="pulse.css" />
+  <script src="config.js"></script>
+  <script type="module" src="https://js.arcgis.com/5.2/"></script>
+  <script type="module" src="js/main.js"></script>
 </head>
-<body>
-<h1>Jeder Zug. <span>Jetzt.</span></h1>
-<p class="sub">Startseite · Lagebild-Apps (Hackathon 16./17.12.2026)</p>
-<div class="raster" id="raster"></div>
-<p class="hinweis"><b>Hinweis:</b> Die Apps melden sich per SSO bei ArcGIS Online an und brauchen dafür eine eingetragene Redirect-URI je Adresse (Port). Positionen sind berechnet, keine GPS-Messung. App 1 zeigt eine Momentaufnahme (Replay) vom 16.12.2026; Quellen: gtfs.de/DELFI (Fahrplan, Echtzeit), DB InfraGO (Netz, CC BY 4.0), VRS (regionaler Fahrplan), DWD/NINA (Warnungen). Kennzahlen stammen aus Abfragen des Layers JZJ_Zugpositionen_StoreLatest, der Datenstand steht jeweils in der Fußzeile der App. Läuft eine App nicht, ist ihr lokaler Server nicht gestartet (<code>apps-gemeinsam\app_starten.ps1</code>).</p>
-<script>
-  const apps = [
-    { t: "Züge unterwegs", b: "Mobil-first-Lagebild mit Zugliste, Umstiegen, Baustellen und Warnungen. Momentaufnahme (Replay), Live-Stream nach Anmeldung (SSO).", port: null, pfad: "jzj-db-dashboard/", tag: "App 1" },
-    { t: "Karte und KI-Assistent", b: "Live-Karte mit Kennzahlen, Filter, Detailleiste je Zug und eingebettetem Esri-KI-Assistenten.", port: 5173, pfad: "app3-karte-ki/", tag: "App 3" },
-    { t: "Dashboard", b: "Kacheln und Diagramme: Pünktlichkeit, Linien, Abschnitte, Zugstatus, Zugtypen. Ohne Karte.", port: 5174, pfad: "app4-dashboard/", tag: "App 4" },
-    { t: "Leitstand", b: "Karte mit Navigationsleiste, Suche nach Ort, Linie oder Zugnummer, Meldungen und Zugstatus.", port: 5175, pfad: "app5-leitstand/", tag: "App 5" },
-    { t: "Lagezentrum", b: "Karte mit Zugliste, Zugdetails, Pünktlichkeit nach Linien, Abschnitten und KI-Assistent.", port: 5176, pfad: "app2-lagezentrum/", tag: "App 2" },
-    { t: "Lagebild (Experience Builder)", b: "Lagebild-App von lome, gehostet in einem eigenen Repository (externer Link).", port: null, extern: "https://lmaem.github.io/hackathon-jeder-zug-jetzt-app/", tag: "App 6" },
-    { t: "Pulse – Story-Lagebild", b: "Scroll-Story mit Pünktlichkeitsquote, Hotspots, Linien-Ranking und Esri-KI-Assistent „Frag die Lage“. Mobil-first. Ohne Anmeldung Demo (Replay), live nach SSO.", port: 5173, pfad: "app6-pulse/", tag: "App 7" },
-  ];
-  const r = document.getElementById("raster");
-  const lokal = ["localhost", "127.0.0.1"].includes(location.hostname); // lokal: je App ein Port, gehostet: Unterordner
-  apps.forEach((a) => {
-    const url = a.extern ? a.extern : lokal && a.port ?`http://localhost:${a.port}/` : new URL(a.pfad, location.href).href, l = document.createElement("a"); l.className = "karte"; l.href = url;
-    l.target = "_blank"; l.rel = "noopener";   // alle Apps immer in neuem Tab
-    const tag = document.createElement("span"); tag.className = "tag"; tag.textContent = a.tag;
-    const h = document.createElement("h2"); h.textContent = a.t; const p = document.createElement("p"); p.textContent = a.b;
-    const u = document.createElement("span"); u.className = "url"; u.textContent = url;
-    l.append(tag, h, p, u); r.appendChild(l);
-  });
-</script>
+<body data-kap="lage">
+  <a class="skip" href="#k-lage">Zum Inhalt</a>
+
+  <!-- Karte: fest im Hintergrund, die Kapitel steuern Zoom und Fokus -->
+  <div id="mapwrap" aria-label="Karte der Züge (berechnete Positionen)">
+    <arcgis-map id="karte"></arcgis-map>
+    <div class="map-fade" aria-hidden="true"></div>
+    <div class="grain" aria-hidden="true"></div>
+  </div>
+
+  <header class="top">
+    <div class="logo mono">JEDER ZUG<span>.</span> JETZT<span>.</span></div>
+    <div class="top-r">
+      <span id="modusPill" class="pill demo"><i></i><b>DEMO · REPLAY</b></span>
+      <button id="loginBtn" class="ghost" type="button" hidden>Live anmelden</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- 01 HERO -->
+    <section class="kap hero" id="k-lage" data-kap="lage">
+      <div class="inner wide">
+        <p class="eyebrow mono"><i class="dot"></i><span id="eyebrow">Echtzeit-Lagebild · Personenzüge Deutschland</span></p>
+        <h1>Jeder Zug.<br /><em>Jetzt.</em></h1>
+        <div class="bignum" aria-live="polite"><span id="heroZahl">–</span><span class="unit">%</span></div>
+        <p class="lede">der Züge sind gerade <em>pünktlich</em> – unter <span id="heroSchwelle">3</span> Minuten, gezählt über <b id="heroN">–</b> Züge mit Echtzeitwert.</p>
+        <p class="stand mono" id="heroStand"></p>
+        <a class="scrollhint mono" href="#k-puenktlich">scrollen <span>↓</span></a>
+      </div>
+      <div class="ticker" aria-hidden="true"><div class="ticker-track mono" id="tickerTrack"></div></div>
+    </section>
+
+    <!-- 02 PÜNKTLICHKEIT -->
+    <section class="kap" id="k-puenktlich" data-kap="puenktlich">
+      <div class="inner">
+        <p class="num mono">02 — Pünktlichkeit</p>
+        <h2>So pünktlich ist die Bahn – <em>gerade eben.</em></h2>
+        <div class="bar rv" id="bar" role="img" aria-label="Verteilung pünktlich, leicht, stark verspätet">
+          <i class="b-ok"></i><i class="b-leicht"></i><i class="b-stark"></i>
+        </div>
+        <ul class="legend rv">
+          <li><i class="c-ok"></i><b id="nOk">–</b><span>pünktlich <small id="lOk"></small></span></li>
+          <li><i class="c-leicht"></i><b id="nLeicht">–</b><span>leicht verspätet <small id="lLeicht"></small></span></li>
+          <li><i class="c-stark"></i><b id="nStark">–</b><span>stark verspätet <small id="lStark"></small></span></li>
+        </ul>
+        <div class="tiles rv">
+          <div class="tile"><p class="mono">Ø VERSPÄTUNG</p><b id="sAvg">–</b><small>zu frühe Züge eingerechnet</small></div>
+          <div class="tile"><p class="mono">SPITZE</p><b id="sMax">–</b><small id="sMaxSub"></small></div>
+          <div class="tile"><p class="mono">UNSICHER</p><b id="sFp">–</b><small>nur Fahrplan · nicht gezählt</small></div>
+        </div>
+        <div class="mix rv" id="mix" aria-label="Zugart-Mix (abgeleitet aus dem Liniennamen)"></div>
+      </div>
+    </section>
+
+    <!-- 03 HOTSPOTS -->
+    <section class="kap" id="k-hotspots" data-kap="hotspots">
+      <div class="inner">
+        <p class="num mono">03 — Hotspots</p>
+        <h2>Wo es <em>hakt.</em></h2>
+        <p class="sub">Abschnitte zwischen zwei Halten mit der höchsten mittleren Verspätung (mindestens zwei Züge). Tippen fliegt die Karte hin.</p>
+        <ol class="list" id="hotspots"></ol>
+      </div>
+    </section>
+
+    <!-- 04 LINIEN -->
+    <section class="kap" id="k-linien" data-kap="linien">
+      <div class="inner">
+        <p class="num mono">04 — Linien</p>
+        <h2>Welche Linien <em>leiden.</em></h2>
+        <div class="tabs" role="tablist">
+          <button role="tab" id="tabWorst" aria-selected="true" type="button">Größte Verspätung</button>
+          <button role="tab" id="tabBest" aria-selected="false" type="button">Pünktlichste</button>
+        </div>
+        <ol class="list lines" id="linien"></ol>
+        <p class="sub small" id="linienHinweis"></p>
+      </div>
+    </section>
+
+    <!-- 05 KI -->
+    <section class="kap" id="k-ki" data-kap="ki">
+      <div class="inner">
+        <p class="num mono">05 — KI-Assistent</p>
+        <h2>Frag die <em>Lage.</em></h2>
+        <div class="ki glass" id="kiHost"><p class="mono" style="padding:16px">Assistent lädt …</p></div>
+        <p class="sub small" id="kiHinweis"></p>
+      </div>
+    </section>
+
+    <!-- 06 QUELLEN -->
+    <section class="kap end" id="k-quellen" data-kap="quellen">
+      <div class="inner">
+        <p class="num mono">06 — Regeln der Zahlen</p>
+        <h2>Gemessen, <em>nicht geraten.</em></h2>
+        <ul class="rules">
+          <li><b>Berechnet, nicht gemessen.</b> Positionen entstehen aus Fahrplan und Echtzeitprognose. Es sind keine GPS-Messungen.</li>
+          <li><b>Zahlen aus Daten.</b> Alle Kennzahlen sind feste Berechnungen. Das Sprachmodell formuliert nur.</li>
+          <li><b>Datenstand immer sichtbar.</b> Live oder Replay ist oben gekennzeichnet. Demo-Daten sind aufgezeichnet.</li>
+          <li><b>Ursachen nur als Vermutung.</b> Die Daten nennen keine Ursachen.</li>
+          <li><b>Unsicher bleibt unsicher.</b> Züge nur mit Fahrplan (Qualität C) sind grau und zählen nicht als pünktlich oder verspätet.</li>
+          <li><b>Schwellen (Vorschlag):</b> pünktlich unter <span id="rS0">3</span> min · stark verspätet ab <span id="rS1">6</span> min.</li>
+        </ul>
+        <p class="sub small mono" id="quelle"></p>
+      </div>
+    </section>
+  </main>
+
+  <nav class="dock" aria-label="Kapitel">
+    <a href="#k-lage" data-nav="lage"><span>Lage</span></a>
+    <a href="#k-puenktlich" data-nav="puenktlich"><span>Pünktlich</span></a>
+    <a href="#k-hotspots" data-nav="hotspots"><span>Hotspots</span></a>
+    <a href="#k-linien" data-nav="linien"><span>Linien</span></a>
+    <a href="#k-ki" data-nav="ki"><span>KI</span></a>
+  </nav>
+
+  <div id="toast" class="toast" role="status" hidden></div>
 </body>
 </html>
