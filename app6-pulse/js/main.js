@@ -1,7 +1,7 @@
-// Pulse – Ablauf: Anmeldung prüfen → Live-Daten (angemeldet) oder Demo-Replay → Kapitel rendern → Karte steuern → Assistent.
+// Pulse – Ablauf: Anmeldung (ArcGIS Online) prüfen → Live-Daten laden → Kapitel rendern → Karte steuern → Assistent. Ohne Anmeldung: nur das Anmelde-Tor, keine Daten.
 // Alle Texte aus Daten werden per textContent gesetzt (nie innerHTML).
 import { cfg, S0, S1, bestLines, hotspots, kpis, min, minText, worstLines, zahl, zugart, ZUGART_NAME, delayed } from "./tools.js";
-import { fmtStand, ladeDemo, ladeLive } from "./daten.js";
+import { fmtStand, ladeLive } from "./daten.js";
 import { prepareAuthentication } from "./auth.js";
 import { flugZu, flugZuDeutschland, flugZuRecords, initKarte, setzeBottom, setzeFokus, zeichne } from "./karte.js";
 import { baueAssistent } from "./assistent.js";
@@ -10,7 +10,7 @@ const $ = (id) => document.getElementById(id);
 const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const reduziert = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-let store = { records: [], modus: "demo", datenstand: null, label: "" };
+let store = { records: [], modus: "live", datenstand: null, label: "" };
 let fokus = { typ: "alle" };
 let linienTab = "worst";
 let auth = null, signedIn = false, kartenBereit = false, assistentGebaut = false;
@@ -46,15 +46,24 @@ function peekAus() { document.body.classList.remove("peek"); requestAnimationFra
 // ---------- Kopfzeile / Status ----------
 function renderStatus() {
   const pill = $("modusPill"), alter = store.datenstand ? (Date.now() - store.datenstand) / 60000 : Infinity;
-  if (store.modus === "live") {
-    const alt = alter > cfg.aktuellMin;
-    pill.className = "pill " + (alt ? "alt" : "live");
-    pill.querySelector("b").textContent = alt ? "LIVE · DATEN VERALTET" : "LIVE";
-  } else { pill.className = "pill demo"; pill.querySelector("b").textContent = "DEMO · REPLAY"; }
-  $("eyebrow").textContent = store.modus === "live" ? "Echtzeit-Lagebild · Personenzüge" : "Aufgezeichnetes Lagebild (Replay) · Personenzüge Deutschland";
-  $("heroStand").textContent = `Datenstand ${fmtStand(store.datenstand)} · ${store.modus === "live" ? "Live-Layer, Positionen berechnet" : "Replay, keine Live-Lage · Positionen berechnet, keine GPS-Messung"}`;
+  const alt = alter > cfg.aktuellMin;
+  pill.hidden = false; pill.className = "pill " + (alt ? "alt" : "live");
+  pill.querySelector("b").textContent = alt ? "LIVE · DATEN VERALTET" : "LIVE";
+  $("eyebrow").textContent = "Echtzeit-Lagebild · Personenzüge";
+  $("heroStand").textContent = `Datenstand ${fmtStand(store.datenstand)} · Live-Layer, Positionen berechnet, keine GPS-Messung`;
   const btn = $("loginBtn");
-  if (auth) { btn.hidden = false; btn.textContent = signedIn ? "Abmelden" : "Live anmelden"; } else btn.hidden = true;
+  btn.hidden = !(auth && signedIn); btn.textContent = "Abmelden";
+}
+
+/** Anmelde-Tor: ohne Anmeldung bei ArcGIS Online keine Daten. knoepfe: Liste aus { label, fn, primaer }. */
+function zeigeTor(text, knoepfe = []) {
+  $("gate").hidden = false; $("gateText").textContent = text;
+  const box = $("gateBtns"); box.replaceChildren();
+  for (const k of knoepfe) { const b = h("button", k.primaer ? "ghost" : "ghost sek", k.label); b.type = "button"; b.addEventListener("click", k.fn); box.append(b); }
+}
+async function meldeAn() {
+  try { await auth.signIn(); }
+  catch (e) { zeigeTor("Anmeldung nicht möglich: " + (e?.message || "Fehler"), [{ label: "Erneut versuchen", fn: meldeAn, primaer: true }]); }
 }
 
 // ---------- Kapitel ----------
@@ -153,40 +162,46 @@ function initStory() {
 function tab(t) { linienTab = t; $("tabWorst").setAttribute("aria-selected", String(t === "worst")); $("tabBest").setAttribute("aria-selected", String(t === "best")); renderLinien(); }
 
 // ---------- Start ----------
-async function ladeDaten() {
-  if (signedIn) {
-    try {
-      const s = await ladeLive();
-      toast(`Live: ${s.diag.abgefragt} Züge abgefragt, ${s.diag.mitPosition} mit Position, ${s.diag.mitWert} mit Verspätungswert. Datenstand ${fmtStand(s.datenstand)}`, 15000);
-      if (!s.records.length) throw new Error("Der Layer liefert keine Züge mit Position.");
-      return s;
-    }
-    catch (e) { console.warn("[live]", e); toast("Live-Daten nicht ladbar (" + (e?.message || "Fehler") + "). Es werden Demo-Daten (Replay) gezeigt."); }
-  }
-  return ladeDemo();
-}
-
 async function boot() {
   initStory();
-  $("loginBtn").addEventListener("click", async () => { if (!auth) return; if (signedIn) { auth.signOut(); location.reload(); } else { try { await auth.signIn(); } catch (e) { toast("Anmeldung nicht möglich: " + (e?.message || "Fehler")); } } });
+  $("loginBtn").addEventListener("click", () => { auth?.signOut(); location.reload(); });
   await customElements.whenDefined("arcgis-map");
   const karteP = initKarte($("karte")).then(() => { kartenBereit = true; }).catch((e) => { console.error("[karte]", e); toast("Karte konnte nicht geladen werden: " + (e?.message || "Fehler")); });
-  if (cfg.appId) {
-    try { auth = await prepareAuthentication(); signedIn = !!(await auth.findCredential()); } catch (e) { console.warn("[auth]", e); auth = null; }
+  if (!cfg.appId) { zeigeTor("Es ist keine Client-ID konfiguriert (config.js). Ohne Anmeldung gibt es keine Daten."); return; }
+  try { auth = await prepareAuthentication(); signedIn = !!(await auth.findCredential()); }
+  catch (e) { console.warn("[auth]", e); zeigeTor("Die Anmeldung konnte nicht vorbereitet werden: " + (e?.message || "Fehler")); return; }
+  if (!signedIn) {
+    zeigeTor("Diese App zeigt Live-Daten aus ArcGIS Online (Organisation sandbox-esridech). Bitte melde dich mit deinem Konto an.", [{ label: "Mit ArcGIS Online anmelden", fn: meldeAn, primaer: true }]);
+    return;
   }
-  store = await ladeDaten();
+  try {
+    const s = await ladeLive();
+    if (!s.records.length) throw new Error(`Der Layer liefert keine Züge mit Position (abgefragt: ${s.diag.abgefragt}).`);
+    store = s;
+    toast(`Live: ${s.diag.abgefragt} Züge, ${s.diag.mitWert} mit Verspätungswert. Datenstand ${fmtStand(s.datenstand)}`, 8000);
+  } catch (e) {
+    console.warn("[live]", e);
+    zeigeTor("Live-Daten konnten nicht geladen werden: " + (e?.message || "Fehler"), [
+      { label: "Erneut versuchen", fn: () => location.reload(), primaer: true },
+      { label: "Mit anderem Konto anmelden", fn: () => { auth.signOut(); location.reload(); }, primaer: false },
+    ]);
+    return;
+  }
+  $("gate").hidden = true;
   renderAlles();
   await karteP;
   zeichne(store.records, fokus);
   $("kiHost").classList.add("calcite-mode-dark");
-  if (!assistentGebaut) {
-    assistentGebaut = true;
-    const form = await baueAssistent($("kiHost"), { live: store.modus === "live", getStore: () => store, zeigeZug: (r) => { fokus = { typ: "zug", id: r.id }; peekAn(`Zug ${r.linie} → ${r.ziel}`); setzeFokus(fokus); flugZu(r.lon, r.lat, 11); },
-      onFehler: (msg) => { $("kiHinweis").textContent = "KI-Assistent meldet einen Fehler: " + msg; $("kiHinweis").style.color = "var(--rot)"; } });
-    $("kiHinweis").textContent = form === "esri" ? "Esri-KI-Assistent (Beta) mit dem Agent „Zuglage“. Antworten nennen Datenstand; Zahlen stammen aus Berechnungen." : "Regelbasierte Antworten ohne Sprachmodell. Für den Esri-KI-Assistenten live anmelden.";
-  }
-  if (store.modus === "live") setInterval(async () => {
-    try { const s = await ladeLive(); if (s.records.length) { store = s; renderAlles(); } } catch (e) { console.warn("[refresh]", e); toast("Aktualisierung fehlgeschlagen, letzter Stand bleibt sichtbar."); }
+  assistentGebaut = true;
+  const form = await baueAssistent($("kiHost"), {
+    live: true, getStore: () => store,
+    zeigeZug: (r) => { fokus = { typ: "zug", id: r.id }; peekAn(`Zug ${r.linie} → ${r.ziel}`); setzeFokus(fokus); flugZu(r.lon, r.lat, 11); },
+    onFehler: (msg) => { $("kiHinweis").textContent = "KI-Assistent meldet einen Fehler: " + msg; $("kiHinweis").style.color = "var(--rot)"; },
+  });
+  $("kiHinweis").textContent = form === "esri" ? "Esri-KI-Assistent (Beta) mit dem Agent „Zuglage“. Antworten nennen Datenstand; Zahlen stammen aus Berechnungen." : "Regelbasierte Antworten ohne Sprachmodell (der Esri-Assistent konnte nicht starten).";
+  setInterval(async () => {
+    try { const s = await ladeLive(); if (s.records.length) { store = s; renderAlles(); } }
+    catch (e) { console.warn("[refresh]", e); toast("Aktualisierung fehlgeschlagen, letzter Stand bleibt sichtbar."); }
   }, cfg.refreshS * 1000);
 }
-boot().catch((e) => { console.error(e); toast("Fehler beim Start: " + (e?.message || e)); });
+boot().catch((e) => { console.error(e); zeigeTor("Fehler beim Start: " + (e?.message || e)); });

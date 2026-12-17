@@ -1,6 +1,5 @@
-// Datenzugriff: Live (Feature Layer StoreLatest, nur lesend) oder Demo (eingebettetes Replay).
-// Beide Wege liefern dieselbe Form: { records, modus: 'live'|'demo', datenstand: ms|null, label }
-import { DEMO_META, DEMO_SPALTEN, DEMO_ZEILEN } from "../demo-daten.js";
+// Datenzugriff: nur Live aus dem Feature Layer StoreLatest (nur lesend, nur nach Anmeldung bei ArcGIS Online).
+// Ergebnis: { records, modus: 'live', datenstand: ms|null, label, diag }
 import { cfg } from "./tools.js";
 
 const qualiAus = (a) => {
@@ -29,16 +28,6 @@ function normiere(attr, geom) {
     lat: geom?.latitude ?? a.lat,
     ds: zeitAus(a.datenstand) ?? zeitAus(a.ts),
   };
-}
-
-export function ladeDemo() {
-  const ds = Date.parse(DEMO_META.datenstand);
-  const records = DEMO_ZEILEN.map((z) => {
-    const a = {};
-    DEMO_SPALTEN.forEach((s, i) => (a[s] = z[i]));
-    return { id: String(a.trip_id), linie: a.linie, ziel: a.destination, status: a.status, quali: a.qualitaet, delay: a.delay_s, letzter: a.last_stop, naechster: a.next_stop, bearing: a.bearing, lon: a.lon, lat: a.lat, ds };
-  });
-  return { records, modus: "demo", datenstand: ds, label: DEMO_META.label };
 }
 
 export async function ladeLive() {

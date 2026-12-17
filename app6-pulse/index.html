@@ -26,8 +26,8 @@
   <header class="top">
     <div class="logo mono">JEDER ZUG<span>.</span> JETZT<span>.</span></div>
     <div class="top-r">
-      <span id="modusPill" class="pill demo"><i></i><b>DEMO · REPLAY</b></span>
-      <button id="loginBtn" class="ghost" type="button" hidden>Live anmelden</button>
+      <span id="modusPill" class="pill live" hidden><i></i><b>LIVE</b></span>
+      <button id="loginBtn" class="ghost" type="button" hidden>Abmelden</button>
     </div>
   </header>
 
@@ -109,7 +109,7 @@
         <ul class="rules">
           <li><b>Berechnet, nicht gemessen.</b> Positionen entstehen aus Fahrplan und Echtzeitprognose. Es sind keine GPS-Messungen.</li>
           <li><b>Zahlen aus Daten.</b> Alle Kennzahlen sind feste Berechnungen. Das Sprachmodell formuliert nur.</li>
-          <li><b>Datenstand immer sichtbar.</b> Live oder Replay ist oben gekennzeichnet. Demo-Daten sind aufgezeichnet.</li>
+          <li><b>Datenstand immer sichtbar.</b> Der Zeitstempel der Daten steht im Hero und in jeder KI-Antwort; Daten älter als 15 Minuten sind oben als veraltet gekennzeichnet.</li>
           <li><b>Ursachen nur als Vermutung.</b> Die Daten nennen keine Ursachen.</li>
           <li><b>Unsicher bleibt unsicher.</b> Züge nur mit Fahrplan (Qualität C) sind grau und zählen nicht als pünktlich oder verspätet.</li>
           <li><b>Schwellen (Vorschlag):</b> pünktlich unter <span id="rS0">3</span> min · stark verspätet ab <span id="rS1">6</span> min.</li>
@@ -128,5 +128,15 @@
   </nav>
 
   <div id="toast" class="toast" role="status" hidden></div>
+
+  <!-- Anmelde-Tor: ohne Anmeldung bei ArcGIS Online gibt es keine Daten -->
+  <div id="gate" class="gate" role="dialog" aria-modal="true" aria-labelledby="gateT">
+    <div class="gate-card">
+      <p class="num mono">Anmeldung erforderlich</p>
+      <h2 id="gateT">Jeder Zug. <em>Jetzt.</em></h2>
+      <p id="gateText" class="sub">Daten werden vorbereitet …</p>
+      <div id="gateBtns" class="gate-btns"></div>
+    </div>
+  </div>
 </body>
 </html>
