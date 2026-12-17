@@ -87,6 +87,7 @@ async function baueEsriAssistent(host, opts) {
   a.setAttribute("description", "Esri-KI-Assistent (Beta). Zahlen kommen aus Berechnungen, nicht vom Modell. Positionen sind berechnet, keine GPS-Messung.");
   a.setAttribute("entry-message", "Frag nach Pünktlichkeit, verspäteten Zügen, Linien oder Problem-Abschnitten. Jede Antwort nennt ihren Datenstand.");
   a.setAttribute("log-enabled", ""); a.setAttribute("copy-enabled", ""); a.setAttribute("keep-suggested-prompts", "");
+  a.addEventListener("arcgisError", (e) => { console.warn("[assistent] arcgisError", e.detail); opts.onFehler?.(e.detail?.message || String(e.detail)); });
   const ag = document.createElement("arcgis-assistant-agent");
   ag.agent = agent;
   a.append(ag);

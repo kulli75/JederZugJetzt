@@ -3,7 +3,7 @@
 import { cfg, S0, S1, bestLines, hotspots, kpis, min, minText, worstLines, zahl, zugart, ZUGART_NAME, delayed } from "./tools.js";
 import { fmtStand, ladeDemo, ladeLive } from "./daten.js";
 import { prepareAuthentication } from "./auth.js";
-import { flugZu, flugZuDeutschland, flugZuRecords, initKarte, setzeFokus, zeichne } from "./karte.js";
+import { flugZu, flugZuDeutschland, flugZuRecords, initKarte, setzeBottom, setzeFokus, zeichne } from "./karte.js";
 import { baueAssistent } from "./assistent.js";
 
 const $ = (id) => document.getElementById(id);
@@ -26,6 +26,22 @@ function tween(el, to, fmt = (v) => String(Math.round(v)), dur = 1300) {
   requestAnimationFrame(step);
 }
 const dez = (v) => Number(v).toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+// ---------- Mobil: Sheet einklappen („Peek“), damit die Karte nach einer Auswahl sichtbar bleibt ----------
+const mobil = () => matchMedia("(max-width: 760px)").matches;
+const aktivInner = () => document.querySelector(`.kap[data-kap="${document.body.dataset.kap}"] .inner`);
+function paddingNormal() {
+  if (!mobil()) { setzeBottom(null); return; }
+  const inner = aktivInner();
+  setzeBottom(inner ? Math.min(Math.round(innerHeight * 0.62), inner.offsetHeight + 100) : null);
+}
+function peekAn(label) {
+  if (!mobil()) return;
+  const bar = aktivInner()?.querySelector(".peekbar"); if (!bar) return;
+  bar.querySelector(".t").textContent = label;
+  document.body.classList.add("peek"); setzeBottom(130);
+}
+function peekAus() { document.body.classList.remove("peek"); requestAnimationFrame(paddingNormal); }
 
 // ---------- Kopfzeile / Status ----------
 function renderStatus() {
@@ -79,12 +95,13 @@ function renderHotspots() {
     b.setAttribute("aria-pressed", String(fokus.typ === "abschnitt" && fokus.von === x.von && fokus.nach === x.nach));
     const t = h("span", "t", `${x.von} → ${x.nach}`); t.append(h("small", "", `${x.n} Züge · Linien ${x.linien.slice(0, 4).join(", ")}`));
     b.append(t, h("span", "v" + (x.avg >= S1 ? " red" : ""), "Ø " + minText(x.avg)));
-    b.addEventListener("click", () => { setzeAbschnitt(x); });
+    b.addEventListener("click", () => { setzeAbschnitt(x, true); });
     li.append(b); ol.append(li);
   }
 }
-async function setzeAbschnitt(x) {
+async function setzeAbschnitt(x, nutzer = false) {
   fokus = { typ: "abschnitt", von: x.von, nach: x.nach };
+  if (nutzer) peekAn(`${x.von} → ${x.nach}`);
   setzeFokus(fokus); renderHotspots();
   await flugZuRecords(store.records.filter((r) => r.letzter === x.von && r.naechster === x.nach));
 }
@@ -101,7 +118,7 @@ function renderLinien() {
     const t = h("span", "t", e.linie); t.append(h("small", "", `${e.n} Züge`));
     const mini = h("span", "mini"), fill = h("i"); fill.style.width = Math.max(4, (Math.max(e.avg, 0) / maxAvg) * 100) + "%"; if (e.avg < S0) fill.style.background = "var(--net)"; else if (e.avg >= S1) fill.style.background = "var(--rot)"; mini.append(fill);
     b.append(t, mini, h("span", "v" + (e.avg >= S1 ? " red" : e.avg < S0 ? " blue" : ""), minText(e.avg)));
-    b.addEventListener("click", async () => { fokus = { typ: "linie", linie: e.linie }; setzeFokus(fokus); renderLinien(); await flugZuRecords(store.records.filter((r) => r.linie === e.linie)); });
+    b.addEventListener("click", async () => { fokus = { typ: "linie", linie: e.linie }; peekAn("Linie " + e.linie); setzeFokus(fokus); renderLinien(); await flugZuRecords(store.records.filter((r) => r.linie === e.linie)); });
     li.append(b); ol.append(li);
   }
 }
@@ -113,6 +130,8 @@ function renderAlles() { renderStatus(); renderKpis(); renderTicker(); renderHot
 // ---------- Story: Kapitelwechsel steuert die Karte ----------
 async function aufKapitel(id) {
   document.body.dataset.kap = id;
+  document.querySelectorAll(".kap").forEach((s) => s.classList.toggle("aktiv", s.dataset.kap === id));
+  peekAus();
   if (!kartenBereit) return;
   if (id === "lage" || id === "puenktlich" || id === "quellen") { fokus = { typ: "alle" }; setzeFokus(fokus); renderHotspots(); renderLinien(); await flugZuDeutschland(); }
   else if (id === "hotspots") { const x = hotspots(store.records, 1)[0]; if (x) await setzeAbschnitt(x); }
@@ -121,6 +140,12 @@ async function aufKapitel(id) {
 function initStory() {
   const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { const id = e.target.dataset.kap; if (document.body.dataset.kap !== id) aufKapitel(id); } }), { rootMargin: "-45% 0px -45% 0px" });
   document.querySelectorAll(".kap").forEach((s) => io.observe(s));
+  document.querySelectorAll(".inner").forEach((inner) => {
+    const bar = h("div", "peekbar"), t = h("span", "t"), b = h("button", "", "Liste ↑"); b.type = "button";
+    b.addEventListener("click", peekAus); bar.append(t, b); inner.append(bar);
+  });
+  document.querySelector(".kap").classList.add("aktiv");
+  addEventListener("resize", () => requestAnimationFrame(() => (document.body.classList.contains("peek") ? setzeBottom(130) : paddingNormal())));
   const rv = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && e.target.classList.add("in")), { threshold: 0.15 });
   document.querySelectorAll(".rv").forEach((e) => rv.observe(e));
   $("tabWorst").addEventListener("click", () => tab("worst")); $("tabBest").addEventListener("click", () => tab("best"));
@@ -156,7 +181,8 @@ async function boot() {
   $("kiHost").classList.add("calcite-mode-dark");
   if (!assistentGebaut) {
     assistentGebaut = true;
-    const form = await baueAssistent($("kiHost"), { live: store.modus === "live", getStore: () => store, zeigeZug: (r) => { fokus = { typ: "zug", id: r.id }; setzeFokus(fokus); flugZu(r.lon, r.lat, 11); } });
+    const form = await baueAssistent($("kiHost"), { live: store.modus === "live", getStore: () => store, zeigeZug: (r) => { fokus = { typ: "zug", id: r.id }; peekAn(`Zug ${r.linie} → ${r.ziel}`); setzeFokus(fokus); flugZu(r.lon, r.lat, 11); },
+      onFehler: (msg) => { $("kiHinweis").textContent = "KI-Assistent meldet einen Fehler: " + msg; $("kiHinweis").style.color = "var(--rot)"; } });
     $("kiHinweis").textContent = form === "esri" ? "Esri-KI-Assistent (Beta) mit dem Agent „Zuglage“. Antworten nennen Datenstand; Zahlen stammen aus Berechnungen." : "Regelbasierte Antworten ohne Sprachmodell. Für den Esri-KI-Assistenten live anmelden.";
   }
   if (store.modus === "live") setInterval(async () => {

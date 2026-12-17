@@ -1,4 +1,4 @@
-﻿// Karte: arcgis-map (Maps SDK for JavaScript 5.2), Esri-Dark-Gray-Canvas (öffentliche Kachel-Dienste, kein Login nötig).
+// Karte: arcgis-map (Maps SDK for JavaScript 5.2), Esri-Dark-Gray-Canvas (öffentliche Kachel-Dienste, kein Login nötig).
 // Züge als leuchtende Punkte (Halo + Kern) in zwei GraphicsLayern; Fokus (Linie/Abschnitt/Zug) blendet den Rest ab.
 // Farben: Netz-Blau = pünktlich, Orange = leicht, Rotorange = stark verspätet (abgeleitet), grauer Ring = nur Fahrplan (unsicher).
 import { klasse } from "./tools.js";
@@ -6,6 +6,7 @@ import { klasse } from "./tools.js";
 const FARBE = { ok: [121, 184, 255], leicht: [242, 165, 65], stark: [255, 107, 61], unsicher: [138, 153, 181] };
 const deZiel = () => ({ center: [10.3, 51.1], zoom: matchMedia("(max-width: 760px)").matches ? 5.3 : 6.1 });
 
+let bottomOverride = null;
 let view, layerHalo, layerKern, Graphic, Extent, lastRecords = [], lastFokus = { typ: "alle" };
 
 export async function initKarte(mapEl) {
@@ -36,8 +37,11 @@ export async function initKarte(mapEl) {
 function anpassen() {
   if (!view) return;
   const mobil = matchMedia("(max-width: 760px)").matches;
-  view.padding = mobil ? { top: 70, left: 0, right: 0, bottom: Math.round(innerHeight * 0.5) } : { top: 0, left: Math.round(innerWidth * 0.44), right: 0, bottom: 0 };
+  view.padding = mobil ? { top: 70, left: 0, right: 0, bottom: bottomOverride ?? Math.round(innerHeight * 0.5) } : { top: 0, left: Math.round(innerWidth * 0.44), right: 0, bottom: 0 };
 }
+
+/** Unterer Kartenrand (Mobil): so hoch wie das Sheet. null = Standard. */
+export function setzeBottom(px) { bottomOverride = px; anpassen(); }
 
 const sym = (rgb, size, a, ring) => ({
   type: "simple-marker", style: "circle", size,

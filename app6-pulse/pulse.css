@@ -1,4 +1,4 @@
-﻿/* Pulse – „Editorial Story-Scroll“ im Stil Dark Mobility Intelligence.
+/* Pulse – „Editorial Story-Scroll“ im Stil Dark Mobility Intelligence.
    Palette: Navy #10192B · Dunkelblau #14233C · Orange #F2A541 · Glow #FFB75A · Netz-Blau #79B8FF · Weiß · #DDE6F5.
    Abgeleitet (nicht Teil der Team-Palette): Rotorange #FF6B3D (stark verspätet), Grau #8A99B5 (unsicher). */
 :root {
@@ -149,6 +149,16 @@ arcgis-assistant { --calcite-color-brand: var(--or); --calcite-color-brand-hover
   .scrollhint { display: none; }
   .lines .row { grid-template-columns: 26px 62px 1fr auto; gap: 10px; } .row { padding: 12px 2px; min-height: 58px; }
   .kap.end { align-items: flex-end; }
+}
+.peekbar { display: none; }
+@media (max-width: 760px) {
+  body.peek .kap.aktiv .inner > *:not(.peekbar) { display: none; }
+  body.peek .kap.aktiv .inner { padding: 10px 12px 10px 18px; border-radius: 999px; }
+  body.peek .kap.aktiv .peekbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+  .peekbar .t { font-weight: 700; font-size: 15px; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .peekbar button { flex: none; font: 500 12px var(--mono); letter-spacing: .05em; color: var(--navy); background: var(--or); border: 0; border-radius: 999px; padding: 0 16px; min-height: 40px; cursor: pointer; }
+  body.peek .map-fade { opacity: .25; }
+  .map-fade { transition: opacity .4s; }
 }
 @media (min-width: 761px) and (max-width: 1100px) { .inner { width: min(560px, 52vw); } .inner.wide { width: min(760px, 70vw); } }
 @media (prefers-reduced-motion: reduce) {
