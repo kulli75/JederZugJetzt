@@ -4,7 +4,7 @@ import { cfg, S0, S1, bestLines, hotspots, kpis, min, minText, worstLines, zahl,
 import { fmtStand, ladeLive } from "./daten.js";
 import { prepareAuthentication } from "./auth.js";
 import { flugZu, flugZuDeutschland, flugZuRecords, initKarte, setzeBottom, setzeFokus, zeichne } from "./karte.js";
-import { baueAssistent } from "./assistent.js";
+import { baueAssistent, regelChat } from "./assistent.js";
 
 const $ = (id) => document.getElementById(id);
 const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -193,11 +193,16 @@ async function boot() {
   zeichne(store.records, fokus);
   $("kiHost").classList.add("calcite-mode-dark");
   assistentGebaut = true;
-  const form = await baueAssistent($("kiHost"), {
+  const assistOpts = {
     live: true, getStore: () => store,
     zeigeZug: (r) => { fokus = { typ: "zug", id: r.id }; peekAn(`Zug ${r.linie} → ${r.ziel}`); setzeFokus(fokus); flugZu(r.lon, r.lat, 11); },
-    onFehler: (msg) => { $("kiHinweis").textContent = "KI-Assistent meldet einen Fehler: " + msg; $("kiHinweis").style.color = "var(--rot)"; },
-  });
+    onFehler: (msg) => {
+      const hint = $("kiHinweis"); hint.textContent = "KI-Assistent meldet einen Fehler: " + msg + " "; hint.style.color = "var(--rot)";
+      const b = h("button", "ghost", "Ohne KI weiter"); b.type = "button"; b.addEventListener("click", () => { regelChat($("kiHost"), assistOpts, "REGELBASIERT · OHNE KI · Esri-Assistent hat einen Fehler gemeldet"); hint.textContent = "Regelbasierte Antworten ohne Sprachmodell."; hint.style.color = ""; });
+      hint.append(b);
+    },
+  };
+  const form = await baueAssistent($("kiHost"), assistOpts);
   $("kiHinweis").textContent = form === "esri" ? "Esri-KI-Assistent (Beta) mit dem Agent „Zuglage“. Antworten nennen Datenstand; Zahlen stammen aus Berechnungen." : "Regelbasierte Antworten ohne Sprachmodell (der Esri-Assistent konnte nicht starten).";
   setInterval(async () => {
     try { const s = await ladeLive(); if (s.records.length) { store = s; renderAlles(); } }

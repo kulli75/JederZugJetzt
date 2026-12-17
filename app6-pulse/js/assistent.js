@@ -138,6 +138,9 @@ function baueRegelChat(host, opts, hinweis) {
   for (const v of VORSCHLAEGE) { const b = document.createElement("button"); b.type = "button"; b.textContent = v; b.addEventListener("click", () => frag(v)); chips.append(b); }
 }
 
+/** Wechselt manuell zum regelbasierten Chat (z. B. wenn der Esri-Assistent einen Fehler meldet). */
+export function regelChat(host, opts, hinweis = "REGELBASIERT · OHNE KI") { baueRegelChat(host, opts, hinweis); }
+
 /** opts: { getStore(), zeigeZug(record), live: boolean } */
 export async function baueAssistent(host, opts) {
   if (opts.live) {
