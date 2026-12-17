@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Jeder Zug. Jetzt. – Dashboard</title>
+  <script src="config.js"></script>
+  <link rel="stylesheet" href="gemeinsam.css" />
+  <link rel="stylesheet" href="app.css" />
+  <script type="module" src="https://js.arcgis.com/5.2/"></script>
+  <script type="module">
+    const [identityManager, OAuthInfo, esriConfig] = await $arcgis.import(["@arcgis/core/identity/IdentityManager.js", "@arcgis/core/identity/OAuthInfo.js", "@arcgis/core/config.js"]);
+    const c = window.JZJ_CONFIG; esriConfig.applicationName = "JZJ Dashboard";
+    identityManager.registerOAuthInfos([new OAuthInfo({ appId: c.appId, portalUrl: c.portalUrl })]);
+  </script>
+</head>
+<body class="calcite-mode-dark" data-m="karte">
+<div class="app">
+  <header class="kopf">
+    <div class="logo"><h1>Jeder Zug. <span>Jetzt.</span></h1><small>Alle Personenzüge im Layer auf einen Blick</small></div>
+    <div id="status" role="status" style="position:static;transform:none;margin:0 auto"></div>
+    <button id="modus" type="button" aria-label="Zwischen hellem und dunklem Modus wechseln">Hell</button>
+  </header>
+
+  <section class="kacheln">
+    <div class="box kachel"><i></i><div><span>Aktive Züge</span><b id="k-aktiv">–</b></div></div>
+    <div class="box kachel"><i style="border-color:var(--gruen)"></i><div><span id="k-pk-t">Pünktlich</span><b id="k-pk">–</b></div></div>
+    <div class="box kachel"><i style="border-color:var(--orange)"></i><div><span id="k-v-t">Verspätet</span><b id="k-v">–</b></div></div>
+    <div class="box kachel"><i style="border-color:var(--rot)"></i><div><span>Ausgefallen (Status)</span><b id="k-a">–</b></div></div>
+  </section>
+
+  <section class="box p zeit grau"><h2>Zuganzahl im Zeitverlauf <span class="tag folgt">folgt</span></h2><p class="klein">Braucht eine Historie. Der Layer enthält nur den letzten Stand je Zug; Aufzeichnung (Replay) steht noch aus.</p></section>
+  <section class="box p puenkt"><h2>Pünktlichkeit <span class="tag">jetzt</span></h2><div class="reihe" id="d-pk"></div></section>
+  <section class="box p linie"><h2>Verspätungen nach Linie <span class="tag">Top 10 · Ø min</span></h2><div id="d-linie"></div></section>
+
+  <section class="box p tag-v grau"><h2>Verspätungen im Tagesverlauf <span class="tag folgt">folgt</span></h2><p class="klein">Braucht eine Historie (siehe oben).</p></section>
+  <section class="box p status"><h2>Zugstatus <span class="tag">Feld „status“</span></h2><div id="d-status"></div></section>
+  <section class="box p absch"><h2>Verspätungen nach Abschnitt <span class="tag">Top 10 · Ø min</span></h2><div id="d-absch"></div></section>
+
+  <section class="box p typ"><h2>Zugtyp-Verteilung <span class="tag">abgeleitet aus Liniennamen</span></h2><div class="reihe" id="d-typ"></div></section>
+  <section class="box p urs grau"><h2>Verspätungsursachen <span class="tag folgt">folgt</span></h2><p class="klein">Ursachen kommen aus Störungsmeldungen und dem Ereignis-Erklärer (KI-Meldungen), beides noch nicht angebunden. Ursachen wären immer nur Vermutungen.</p></section>
+  <section class="box p entw grau"><h2>Entwicklung <span class="tag folgt">folgt</span></h2><p class="klein">Braucht eine Historie (siehe oben).</p></section>
+
+  <footer class="fuss klein" id="fuss"></footer>
+</div>
+<script type="module">
+  import { cfg, S0, S1, $, el, klasse, minText, zeit, zahl, prozent, FARBEN, KATEGORIEN, donut, balken, initModus, bestimmeBezug, holeStats, veraltetText, artText, ladeLayerOhneKarte, meldung } from "./gemeinsam.js";
+  initModus($("modus"), null);
+  $("k-pk-t").textContent = `Pünktlich (< ${cfg.schwellenMin[0]} min)`; $("k-v-t").textContent = `Verspätet (≥ ${cfg.schwellenMin[0]} min)`;
+  const legende = (teile, gesamtText) => { const l = el("div", "legende"); teile.forEach((t) => { const d = el("div"), p = el("i"); p.style.background = t.farbe; d.append(p, el("span", "", t.name), el("b", "", t.text)); l.appendChild(d); }); return l; };
+  let ctx = null;
+  async function tick() {
+    try {
+      await bestimmeBezug(ctx);
+      const s = await holeStats(ctx, { abschnitte: true });
+      $("k-aktiv").textContent = zahl(s.gesamt); $("k-pk").textContent = prozent(s.pk, s.gesamt); $("k-v").textContent = prozent(s.leicht + s.stark, s.gesamt); $("k-a").textContent = prozent(s.ausf, s.gesamt);
+      // Pünktlichkeit (Donut)
+      const pk = $("d-pk"); pk.replaceChildren();
+      const teile = [{ name: "Pünktlich", wert: s.pk, farbe: FARBEN.g }, { name: `Leicht verspätet (${cfg.schwellenMin[0]}–${cfg.schwellenMin[1]} min)`, wert: s.leicht, farbe: FARBEN.o }, { name: `Stark verspätet (≥ ${cfg.schwellenMin[1]} min)`, wert: s.stark, farbe: FARBEN.r }, { name: "Ausgefallen (Status)", wert: s.ausf, farbe: FARBEN.n }];
+      pk.append(donut(teile, zahl(s.gesamt), "Züge gesamt"), legende(teile.map((t) => ({ ...t, text: prozent(t.wert, s.gesamt) }))));
+      // Linien
+      const dl = $("d-linie"); dl.replaceChildren(); const top = s.linien.filter((l) => l.avg != null).sort((a, b) => b.avg - a.avg).slice(0, 10), mx = Math.max(1, ...top.map((l) => l.avg));
+      top.forEach((l) => dl.appendChild(balken(`${l.linie || "ohne Linie"} (${l.n})`, l.avg, mx, FARBEN.o, "Ø " + (l.avg / 60).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + " min")));
+      if (!top.length) dl.appendChild(el("p", "klein", "Keine Daten."));
+      // Status
+      const ds = $("d-status"); ds.replaceChildren(); const sm = Math.max(1, ...Object.values(s.status), s.stark);
+      Object.entries(s.status).sort((a, b) => b[1] - a[1]).forEach(([n, w]) => ds.appendChild(balken(n, w, sm, "#79B8FF", zahl(w))));
+      ds.appendChild(balken(`Stark verspätet (≥ ${cfg.schwellenMin[1]} min)`, s.stark, sm, FARBEN.r, zahl(s.stark)));
+      // Abschnitte
+      const da = $("d-absch"); da.replaceChildren(); const ta = s.abschnitte.slice(0, 10), am = Math.max(1, ...ta.map((a) => a.avg));
+      ta.forEach((a) => da.appendChild(balken(`${a.von} → ${a.nach} (${a.n})`, a.avg, am, FARBEN.o, "Ø " + (a.avg / 60).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + " min")));
+      if (!ta.length) da.appendChild(el("p", "klein", "Keine Abschnittsdaten."));
+      // Zugtyp
+      const dt = $("d-typ"); dt.replaceChildren();
+      const farben = { fern: "#F2A541", regional: "#79B8FF", sbahn: "#4C8DD6", sonstige: "#8A97AD" }, namen = { ...Object.fromEntries(Object.entries(KATEGORIEN).map(([k, v]) => [k, v.name])), sonstige: "Sonstige" };
+      const tt = Object.keys(namen).map((k) => ({ name: namen[k], wert: s.kat[k], farbe: farben[k] }));
+      dt.append(donut(tt, zahl(s.gesamt), "Züge gesamt"), legende(tt.map((t) => ({ ...t, text: prozent(t.wert, s.gesamt) }))));
+      meldung(!s.gesamt ? `Keine Positionen im Layer (Datenstand ${zeit(ctx.jung)}).` : veraltetText(ctx), !s.gesamt || ctx.veraltet);
+      $("fuss").textContent = `Positionen berechnet, keine GPS-Messung · Datenstand: jüngste Position ${zeit(ctx.jung)} (Abfrage ${new Date().toLocaleTimeString("de-DE")}) · Art: ${artText(ctx, s)} · ${s.linien.length} Linie(n) im Layer · Quelle: ${cfg.quelle}`;
+    } catch (e) { console.error("Aktualisierung:", e); meldung("Abfrage fehlgeschlagen: " + (e && e.message ? e.message : e) + " (Details: Konsole F12)", true); }
+  }
+  try { ctx = await ladeLayerOhneKarte(); await tick(); setInterval(tick, cfg.panelS * 1000); }
+  catch (e) { console.error(e); meldung("Layer konnte nicht geladen werden: " + (e && e.message ? e.message : e) + " – angemeldet? Item sichtbar?", true); }
+</script>
+</body>
+</html>

@@ -1,0 +1,84 @@
+/* Lagezentrum (App 2) · Dark Mobility Intelligence (CLAUDE.md §8). Layout nach data/designs/presentation_asset_live_ope.png */
+:root { --bg:#10192B; --fl:#14233C; --glas:rgba(20,35,60,.88); --text:#FFFFFF; --sek:#DDE6F5; --linie:#2B3F63; --lab:#79B8FF; --lab2:#FFB75A;
+        --orange:#F2A541; --netz:#79B8FF; --gruen:#3ec97b; --rot:#ff6b6b; --chip:rgba(16,25,43,.6); --font:"Avenir Next","Segoe UI",system-ui,sans-serif; }
+body.calcite-mode-light { --bg:#EEF2F8; --fl:#FFFFFF; --glas:rgba(255,255,255,.94); --text:#10192B; --sek:#2B3F63; --linie:#B9C6DB; --lab:#1F5FA8; --lab2:#8A4B00; --chip:#F4F7FB; }
+* { box-sizing:border-box; }
+html, body { height:100%; margin:0; background:var(--bg); color:var(--text); font-family:var(--font); }
+body { background-image:linear-gradient(rgba(16,25,43,.93), rgba(16,25,43,.93)), url("assets/bg-netz.webp"); background-size:cover; }
+body.calcite-mode-light { background-image:none; }
+.app { height:100%; padding:12px; display:grid; gap:12px; grid-template-columns:318px minmax(0,1fr) 340px; grid-template-rows:84px minmax(0,1fr) 60px;
+       grid-template-areas:"kopf kopf kopf" "links karte rechts" "fuss fuss fuss"; }
+h1,h2,p,dl,dd { margin:0; }
+.box { background:var(--glas); border:1px solid var(--linie); border-radius:10px; }
+.kopf { grid-area:kopf; display:flex; align-items:center; gap:16px; padding:0 16px; min-width:0; }
+.kopf h1 { font-size:26px; line-height:1.05; white-space:nowrap; } .kopf h1 span { color:var(--orange); }
+.kopf small { display:block; font-size:10.5px; letter-spacing:.09em; text-transform:uppercase; color:var(--lab); margin-top:4px; }
+.kacheln { display:flex; gap:8px; margin-left:auto; }
+.kachel { display:flex; align-items:center; gap:10px; padding:8px 14px; border:1px solid var(--linie); border-radius:8px; background:var(--chip); min-width:128px; }
+.kachel i { width:26px; height:26px; border:2px solid var(--orange); border-radius:50%; flex:none; }
+.kachel b { font-size:20px; display:block; font-variant-numeric:tabular-nums; } .kachel span { font-size:11px; color:var(--sek); }
+button { font:inherit; font-size:12px; color:var(--sek); background:var(--chip); border:1px solid var(--linie); border-radius:8px; padding:6px 12px; cursor:pointer; }
+button:hover, button:focus-visible { border-color:var(--orange); color:var(--text); outline:none; }
+.spalte { display:flex; flex-direction:column; gap:12px; min-height:0; overflow:hidden; }
+.links { grid-area:links; } .rechts { grid-area:rechts; }
+.panel { padding:12px 14px; min-height:0; } .panel.flex { flex:1; overflow:auto; }
+.panel h2 { font-size:15px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+.panel h2 button { font-size:11px; padding:2px 8px; border:0; background:none; color:var(--lab); }
+.suche { padding:6px; } .suche arcgis-search { width:100%; }
+.tab { width:100%; border-collapse:collapse; font-size:12.5px; } .tab th { text-align:left; font-weight:500; color:var(--sek); opacity:.8; padding:3px 4px; }
+.tab td { padding:5px 4px; border-top:1px solid var(--linie); } .tab tr.z { cursor:pointer; } .tab tr.z:hover td, .tab tr.z.an td { background:rgba(242,165,65,.10); }
+.tab tr.z.an td:first-child { box-shadow:inset 3px 0 var(--orange); }
+.liste-box { max-height:230px; overflow:auto; }
+.st { font-weight:700; white-space:nowrap; } .g { color:var(--gruen); } .o { color:var(--orange); } .r { color:var(--rot); }
+.leer { color:var(--sek); opacity:.8; font-size:12px; line-height:1.5; }
+.grau { opacity:.55; background:repeating-linear-gradient(135deg, transparent 0 8px, rgba(121,184,255,.06) 8px 16px); }
+.tag { display:inline-block; font-size:10px; letter-spacing:.08em; border:1px solid var(--linie); border-radius:999px; padding:1px 8px; text-transform:uppercase; font-weight:400; }
+.bar { display:grid; grid-template-columns:104px 1fr 44px; gap:8px; align-items:center; font-size:12.5px; margin:6px 0; }
+.bar .b { height:10px; border-radius:5px; background:var(--chip); border:1px solid var(--linie); overflow:hidden; } .bar .b i { display:block; height:100%; }
+.bar span:last-child { text-align:right; font-weight:700; }
+.halt { display:grid; grid-template-columns:50px 1fr 62px 50px; gap:6px; font-size:12px; padding:4px 0; border-top:1px solid var(--linie); }
+.halt.next { background:rgba(242,165,65,.12); } .halt i { width:8px; height:8px; border-radius:50%; background:var(--orange); display:inline-block; margin-right:6px; }
+.kopfzeile { display:flex; gap:10px; align-items:center; margin-bottom:6px; }
+.kap { font-size:11px; font-weight:700; padding:2px 8px; border-radius:4px; background:#EC0016; color:#fff; border:1px solid #fff; white-space:nowrap; }
+.attr { width:100%; font-size:12px; border-collapse:collapse; } .attr th { text-align:left; font-weight:500; opacity:.8; padding:2px 6px 2px 0; } .attr td { padding:2px 0; }
+/* Karte */
+.karte { grid-area:karte; position:relative; overflow:hidden; }
+.karte arcgis-map { position:absolute; inset:0; }
+.leg { position:absolute; top:12px; left:12px; padding:8px 12px; font-size:12px; line-height:1.7; z-index:2; } .leg i { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:8px; }
+.zoom { position:absolute; top:12px; right:12px; display:flex; flex-direction:column; gap:4px; z-index:2; } .zoom button { width:34px; padding:6px 0; font-size:16px; background:var(--glas); }
+.hotspot { position:absolute; left:14px; bottom:30px; width:min(440px, 60%); padding:10px 14px; font-size:12.5px; z-index:2; } .hotspot b { font-size:14px; }
+#status { position:absolute; left:50%; top:12px; transform:translateX(-50%); z-index:3; padding:6px 12px; border-radius:8px; background:var(--glas); border:1px solid var(--orange); font-size:12px; display:none; max-width:70%; }
+#status.fehler { border-color:var(--rot); color:var(--rot); }
+.ki-host { flex:1; min-height:0; overflow:hidden; padding:0; } .ki-host arcgis-assistant { width:100%; height:100%; }
+.ki-kopf { padding:10px 14px 0; } .ki-kopf h2 { margin-bottom:4px; }
+.fuss { grid-area:fuss; display:flex; align-items:center; gap:10px; padding:0 14px; }
+.fuss .nav { display:flex; gap:8px; } .fuss .nav button { display:flex; flex-direction:column; align-items:flex-start; padding:7px 14px; min-width:172px; }
+.fuss .nav button b { font-size:13px; color:var(--text); } .fuss .nav button small { font-size:10.5px; opacity:.8; } .fuss .nav button.an { border-color:var(--orange); background:rgba(242,165,65,.12); }
+.fuss .info { margin-left:auto; text-align:right; font-size:11px; color:var(--sek); line-height:1.5; }
+.puls { animation:p 1.2s ease 1; } @keyframes p { 0%,100% { box-shadow:0 0 0 0 transparent; } 40% { box-shadow:0 0 0 3px var(--orange); } }
+@media (prefers-reduced-motion:reduce) { .puls { animation:none; } }
+.popup-tab { font-size:12px; border-collapse:collapse; } .popup-tab th { text-align:left; padding:2px 10px 2px 0; font-weight:500; opacity:.8; } .popup-tab td { padding:2px 0; }
+.ki-host { display:flex; flex-direction:column; } .ki-host arcgis-assistant { flex:1; min-height:0; }
+.ki-host { min-height:340px; } #p-puenkt, #p-abschnitt { max-height:26%; overflow:auto; flex:none; } .ki-host arcgis-assistant { min-height:300px; }
+
+.mnav { display:none; }
+/* Mobil (iPhone 17 Pro Max): eine Ansicht zugleich (Karte | Züge | Lage und KI), untere Navigationsleiste */
+@media (max-width:640px) {
+  html, body { height:100dvh; }
+  .app { height:100dvh; padding:calc(6px + env(safe-area-inset-top)) 8px calc(74px + env(safe-area-inset-bottom)); gap:8px; grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) auto; grid-template-areas:"kopf" "haupt" "fuss"; }
+  .mnav { display:flex; position:fixed; left:0; right:0; bottom:0; z-index:30; gap:6px; padding:6px 8px calc(6px + env(safe-area-inset-bottom)); background:var(--glas); border-top:1px solid var(--linie); }
+  .mnav button { flex:1; min-height:50px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; font-size:11px; padding:4px; }
+  .mnav button.an { border-color:var(--orange); color:var(--text); background:rgba(242,165,65,.15); }
+  button, select { min-height:44px; }
+  .kopf { flex-wrap:wrap; gap:8px; padding:8px 12px; } .kopf h1 { font-size:22px; } .kopf small { display:none; } .kopf > div:first-child small:last-child { display:block; font-size:10px; }
+  .kacheln { order:3; width:100%; margin:0; overflow-x:auto; } .kachel { min-width:104px; padding:6px 10px; gap:8px; } .kachel i { width:18px; height:18px; } .kachel b { font-size:16px; } .kachel span { font-size:10px; }
+  .links, .karte, .rechts { grid-area:haupt; min-height:0; }
+  .links { display:none; overflow:auto; } .rechts { display:none; overflow:auto; }
+  body[data-m="zuege"] .links { display:flex; } body[data-m="zuege"] .karte, body[data-m="zuege"] .rechts { display:none; }
+  body[data-m="lage"] .rechts { display:flex; } body[data-m="lage"] .karte, body[data-m="lage"] .links { display:none; }
+  .liste-box { max-height:none; } #p-puenkt, #p-abschnitt { max-height:none; } .ki-host { flex:none; min-height:420px; }
+  .leg { top:8px; left:8px; padding:6px 8px; font-size:11px; line-height:1.5; } .zoom { top:auto; bottom:84px; right:8px; } .zoom button { width:44px; height:44px; }
+  .hotspot { left:8px; right:8px; bottom:8px; width:auto; padding:8px 10px; font-size:11.5px; }
+  .fuss { padding:6px 10px; } .fuss .nav { display:none; } .fuss .info { margin-left:0; text-align:left; font-size:10px; }
+}
+@media (max-width:640px) { .kacheln { scrollbar-width:none; } .kacheln::-webkit-scrollbar { display:none; } }

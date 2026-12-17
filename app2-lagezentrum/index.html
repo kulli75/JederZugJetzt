@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Jeder Zug. Jetzt. – Lagezentrum</title>
+  <script src="config.js"></script>
+  <script src="data/momentaufnahme_jego.js"></script>
+  <link rel="stylesheet" href="style.css" />
+  <!-- Maps SDK for JavaScript 5.2 per CDN (wie App 1): Core API, Komponenten und Calcite -->
+  <script type="module" src="https://js.arcgis.com/5.2/"></script>
+  <!-- OAuth (Benutzeranmeldung, PKCE) vor den Karten-Komponenten registrieren -->
+  <script type="module">
+    const [identityManager, OAuthInfo, esriConfig] = await $arcgis.import([
+      "@arcgis/core/identity/IdentityManager.js", "@arcgis/core/identity/OAuthInfo.js", "@arcgis/core/config.js"]);
+    const c = window.JZJ_CONFIG;
+    esriConfig.applicationName = "JZJ Lagezentrum";
+    identityManager.registerOAuthInfos([new OAuthInfo({ appId: c.appId, portalUrl: c.portalUrl })]);
+  </script>
+</head>
+<body class="calcite-mode-dark" data-m="karte">
+<div class="app">
+  <header class="kopf box">
+    <div>
+      <h1>Jeder Zug. <span>Jetzt.</span></h1>
+      <small>Die Bahn-Livekarte · Personenzüge</small>
+      <small style="color:var(--lab2)" id="abdeckung">Datenabdeckung: wird geladen …</small>
+    </div>
+    <div class="kacheln" role="list">
+      <div class="kachel" role="listitem"><i></i><div><b id="k-aktuell">–</b><span>Züge aktuell</span></div></div>
+      <div class="kachel" role="listitem"><i style="border-color:var(--gruen)"></i><div><b id="k-pk">–</b><span id="k-pk-t">pünktlich</span></div></div>
+      <div class="kachel" role="listitem"><i></i><div><b id="k-verspaet">–</b><span>mit Verspätung</span></div></div>
+      <div class="kachel" role="listitem"><i style="border-color:var(--rot)"></i><div><b id="k-ausf">–</b><span>Status „ausgefallen“</span></div></div>
+    </div>
+    <button id="modus" type="button" aria-label="Zwischen hellem und dunklem Modus wechseln">Hell</button>
+  </header>
+
+  <aside class="spalte links">
+    <div class="box suche"><arcgis-search id="suche" reference-element="karte"></arcgis-search></div>
+    <section class="box panel" id="p-liste">
+      <h2>Züge unterwegs <button type="button" id="alle">Alle anzeigen →</button></h2>
+      <div class="liste-box"><table class="tab"><thead><tr><th>Linie</th><th>Richtung / nächster Halt</th><th>Status</th></tr></thead><tbody id="liste"></tbody></table></div>
+      <p class="leer" style="margin-top:6px" id="liste-hinweis">Sortiert nach Verspätung.</p>
+    </section>
+    <section class="box panel flex" id="p-detail">
+      <h2>Zugdetails <span class="tag" id="detail-tag" style="color:var(--lab2)"></span></h2>
+      <div id="detail"><p class="leer">Zug in der Liste oder auf der Karte auswählen.</p></div>
+    </section>
+    <section class="box panel grau" id="p-verlauf">
+      <h2>Verspätung im Zeitverlauf <span class="tag">folgt</span></h2>
+      <p class="leer">Braucht eine Historie. Der Layer enthält nur den letzten Stand je Zug.</p>
+    </section>
+  </aside>
+
+  <main class="box karte" id="p-karte">
+    <div id="status" role="status"></div>
+    <arcgis-map id="karte" popup-disabled>
+      <arcgis-popup slot="popup"></arcgis-popup>
+    </arcgis-map>
+    <div class="box leg" id="leg"></div>
+    <div class="zoom"><button type="button" id="zin" aria-label="Hineinzoomen">+</button><button type="button" id="zout" aria-label="Herauszoomen">−</button><button type="button" id="zzug" aria-label="Auf Züge zoomen" title="Auf Züge zoomen">➤</button></div>
+    <div class="box hotspot" id="hotspot"><b>Verspätungs-Hotspot</b><br><span class="leer">wird geladen …</span></div>
+  </main>
+
+  <aside class="spalte rechts">
+    <section class="box panel" id="p-puenkt">
+      <h2>Pünktlichkeit nach Linien <span style="font-size:11px;color:var(--sek);font-weight:400" id="pk-stand"></span></h2>
+      <div id="linien"></div>
+      <p class="leer" id="linien-hinweis"></p>
+    </section>
+    <section class="box panel" id="p-abschnitt">
+      <h2>Verspätungen nach Abschnitt <span class="tag">Top 5 · Ø</span></h2>
+      <div id="abschnitte"></div>
+    </section>
+    <section class="box panel flex ki-host" id="p-ki">
+      <arcgis-assistant id="ki" reference-element="#karte" heading="Frag die Karte" description="Esri KI-Assistent (Beta) für diese Karte">
+        <arcgis-assistant-navigation-agent></arcgis-assistant-navigation-agent>
+        <arcgis-assistant-data-exploration-agent></arcgis-assistant-data-exploration-agent>
+        <arcgis-assistant-help-agent></arcgis-assistant-help-agent>
+      </arcgis-assistant>
+    </section>
+  </aside>
+
+  <footer class="box fuss">
+    <div class="nav" id="nav">
+      <button type="button" class="an" data-ziel="p-karte"><b>Live-Karte</b><small>Alle Züge in Echtzeit</small></button>
+      <button type="button" data-ziel="p-abschnitt"><b>Analysen</b><small>Verspätungs-Hotspots</small></button>
+      <button type="button" data-ziel="p-puenkt"><b>Dashboard</b><small>Kennzahlen auf einen Blick</small></button>
+      <button type="button" data-ziel="p-ki"><b>KI-Assistent</b><small>Fragen in normaler Sprache</small></button>
+    </div>
+    <div class="info" id="fuss"></div>
+  </footer>
+</div>
+<nav class="mnav" aria-label="Ansicht"><button type="button" class="an" data-m="karte"><span>🗺</span>Karte</button><button type="button" data-m="zuege"><span>🚆</span>Züge</button><button type="button" data-m="lage"><span>📊</span>Lage und KI</button></nav>
+
+<script>
+  /* Die Karte laedt die WebMap (Ebenen, Farben, Beschriftung kommen von dort). Laeuft vor dem Start der Komponente. */
+  document.getElementById("karte").setAttribute("item-id", window.JZJ_CONFIG.webmapId);
+</script>
+<script type="module">
+  const cfg = window.JZJ_CONFIG, S0 = cfg.schwellenMin[0] * 60, S1 = cfg.schwellenMin[1] * 60;
+  const PANEL_S = Math.max(cfg.refreshS, 10);
+  const $ = (id) => document.getElementById(id);
+  { const bs = [...document.querySelectorAll(".mnav button")]; bs.forEach((b) => b.addEventListener("click", () => { document.body.dataset.m = b.dataset.m; bs.forEach((x) => x.classList.toggle("an", x === b)); setTimeout(() => window.dispatchEvent(new Event("resize")), 60); })); }
+  const mapEl = $("karte"), popupEl = document.querySelector("arcgis-popup");
+  let zugLayer = null, gewaehlt = null, alleZeilen = false, aktuelleZeilen = [], letzterStand = null;
+
+  // ---------- Hilfen (Inhalte aus Daten nur als Text, nie als HTML) ----------
+  const el = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text !== undefined) e.textContent = text; return e; };
+  const meldung = (text, fehler = false) => { const s = $("status"); s.textContent = text; s.className = fehler ? "fehler" : ""; s.style.display = text ? "block" : "none"; };
+  const klasse = (d) => (d == null ? "" : d >= S1 ? "r" : d >= S0 ? "o" : "g");
+  const minText = (d) => (d == null ? "–" : d < S0 ? "pünktlich" : "+" + Math.round(d / 60) + " min");
+  const zeit = (ms) => (ms ? new Date(ms).toLocaleTimeString("de-DE") : "–");
+  // Bezugszeit des Frische-Fensters: jetzt. Sind ALLE Positionen im Layer älter als aktuellMin (z. B. Velocity-Analyse steht), gilt der jüngste Datenstand als Bezug.
+  // Das wird sichtbar als "veraltet" gekennzeichnet, damit die App nicht leer bleibt (CLAUDE.md §5: fehlende/alte Daten bleiben sichtbar).
+  let bezug = Date.now(), veraltet = false;
+  const frisch = () => `datenstand >= ${bezug - cfg.aktuellMin * 60000}`;
+  const bestimmeBezug = async () => {
+    const r = await zugLayer.queryFeatures({ where: "1=1", outStatistics: [{ statisticType: "max", onStatisticField: "datenstand", outStatisticFieldName: "ds" }] });
+    const jung = r.features[0] && r.features[0].attributes.ds;
+    veraltet = !!jung && jung < Date.now() - cfg.aktuellMin * 60000;
+    bezug = veraltet ? jung : Date.now();
+    return jung;
+  };
+  const stat = (typ, feld, name) => ({ statisticType: typ, onStatisticField: feld, outStatisticFieldName: name });
+  const abfrage = async (o) => (await zugLayer.queryFeatures(o)).features.map((f) => f.attributes);
+
+  // ---------- Hell/Dunkel ----------
+  const setzeBasemap = async (id) => {
+    try { const [Basemap] = await $arcgis.import(["@arcgis/core/Basemap.js"]); const b = new Basemap({ style: { id } }); await b.load(); mapEl.map.basemap = b; }
+    catch (e) { console.error(e); meldung("Basiskarte konnte nicht geladen werden: " + (e && e.message ? e.message : e), true); }
+  };
+  const setModus = (hell) => {
+    document.body.classList.toggle("calcite-mode-light", hell); document.body.classList.toggle("calcite-mode-dark", !hell);
+    $("modus").textContent = hell ? "Dunkel" : "Hell";
+    if (mapEl.map) setzeBasemap(hell ? "arcgis/light-gray" : "arcgis/dark-gray");
+    try { localStorage.setItem("jzj-modus", hell ? "hell" : "dunkel"); } catch (e) { /* ignorieren */ }
+  };
+  let gesp = null; try { gesp = localStorage.getItem("jzj-modus"); } catch (e) { /* ignorieren */ }
+  setModus(gesp === "hell");
+  $("modus").addEventListener("click", () => setModus(!document.body.classList.contains("calcite-mode-light")));
+
+  // ---------- Legende (Schwellen aus config.js) ----------
+  const punkt = (farbe) => { const i = el("i"); i.style.background = farbe; return i; };
+  [["#3ec97b", `pünktlich (< ${cfg.schwellenMin[0]} min)`], ["#F2A541", `verspätet (${cfg.schwellenMin[0]}–${cfg.schwellenMin[1]} min)`], ["#ff6b6b", `stark verspätet (≥ ${cfg.schwellenMin[1]} min)`]]
+    .forEach(([f, t]) => { const d = el("div"); d.append(punkt(f), document.createTextNode(t)); $("leg").appendChild(d); });
+  { const d = el("div", "", "▲ Pfeil = Fahrtrichtung · Piktogramm = Linie (ab 1:1,5 Mio.)"); d.style.opacity = ".85"; $("leg").appendChild(d); }
+  $("k-pk-t").textContent = `pünktlich (< ${cfg.schwellenMin[0]} min)`;
+
+  // ---------- KI-Assistent (Leitplanken CLAUDE.md §5) ----------
+  const ki = $("ki");
+  ki.entryMessage = "Ich beantworte Fragen zu den Feature-Ebenen dieser Karte (Netz und Zugpositionen) und kann die Karte navigieren. Zahlen stammen aus Abfragen der Ebenen, nicht aus Schätzungen. Antworten können fehlerhaft sein, bitte prüfen. Ursachen sind nur Vermutungen. Zugpositionen sind berechnet, keine GPS-Messung.";
+  ki.suggestedPrompts = ["Welche Ebenen enthält die Karte?", "Welche Züge haben mehr als 5 Minuten Verspätung?", "Zoome auf Köln"];
+  ki.copyEnabled = true;
+  ki.addEventListener("arcgisError", (e) => { console.error("Assistent:", e.detail); meldung("KI-Assistent: " + ((e.detail && e.detail.message) || "Fehler") + " (Details: Konsole F12)", true); });
+
+  // ---------- Fußleiste, Zoom ----------
+  document.querySelectorAll("#nav button").forEach((b) => b.addEventListener("click", () => {
+    document.querySelectorAll("#nav button").forEach((x) => x.classList.remove("an")); b.classList.add("an");
+    const e = $(b.dataset.ziel); e.classList.remove("puls"); void e.offsetWidth; e.classList.add("puls");
+  }));
+  $("zin").addEventListener("click", () => { mapEl.zoom = mapEl.zoom + 1; });
+  $("zout").addEventListener("click", () => { mapEl.zoom = mapEl.zoom - 1; });
+  $("alle").addEventListener("click", () => { alleZeilen = !alleZeilen; $("alle").textContent = alleZeilen ? "Weniger anzeigen" : "Alle anzeigen →"; zeichneListe(); });
+
+  // ---------- Popup an der Klickstelle und Zugdetails ----------
+  const baueTabelle = (a, layer) => {
+    const tab = el("table", "popup-tab");
+    for (const [name, wert] of Object.entries(a || {})) {
+      if (wert === null || wert === undefined || wert === "") continue;
+      const feld = layer && layer.getField ? layer.getField(name) : null;
+      let t = String(wert);
+      if (name === "datenstand" || name === "section_start_ts" || name === "section_end_ts") t = new Date(wert).toLocaleString("de-DE");
+      else if (feld && feld.type === "date" && typeof wert === "number") t = new Date(wert).toLocaleString("de-DE");
+      else if (typeof wert === "number") t = wert.toLocaleString("de-DE", { maximumFractionDigits: 6 });
+      const tr = el("tr"); tr.append(el("th", "", (feld && feld.alias) || name), el("td", "", t)); tab.appendChild(tr);
+    }
+    return tab;
+  };
+  // Popup-Tabelle für Züge: lesbare Felder, interne Felder ausgeblendet (vollständige Attribute kommen per Abfrage, nicht aus dem Kartensymbol)
+  const zugTabelle = (a) => {
+    const tab = el("table", "popup-tab");
+    const zeilen = [["Linie", a.linie], ["Ziel", a.destination], ["Letzter Halt", a.last_stop], ["Nächster Halt", a.next_stop], ["Verspätung", a.delay_s == null ? null : minText(a.delay_s) + (a.delay_s >= S0 ? ` (${a.delay_s} s)` : "")],
+      ["Status", a.status], ["Positionsqualität", a.quality], ["Fahrt (trip_id)", a.trip_id], ["Richtung", a.bearing == null ? null : Math.round(a.bearing) + "°"],
+      ["Datenstand", a.datenstand ? new Date(a.datenstand).toLocaleString("de-DE") : null], ["Replay", a.replay], ["Betriebstag", a.service_date]];
+    zeilen.forEach(([k, v]) => { if (v == null || v === "") return; const tr = el("tr"); tr.append(el("th", "", k), el("td", "", String(v))); tab.appendChild(tr); });
+    return tab;
+  };
+  // Das Kartensymbol trägt nur Renderer-Felder. Vollständige Attribute per Abfrage holen.
+  const ladeZug = async (oid) => {
+    const r = await zugLayer.queryFeatures({ objectIds: [oid], outFields: ["*"], returnGeometry: true });
+    return r.features[0] || null;
+  };
+  const zeigeDetail = (a) => {
+    const d = $("detail"); d.replaceChildren();
+    const kz = el("div", "kopfzeile"), kap = el("span", "kap", a.linie || "Zug"); const dl = el("b", klasse(a.delay_s), minText(a.delay_s)); dl.style.cssText = "margin-left:auto;font-size:20px";
+    kz.append(kap, el("span", "", `${a.last_stop || "–"} → ${a.next_stop || "–"}`), dl); d.appendChild(kz);
+    const tab = el("table", "attr");
+    [["Ziel", a.destination], ["Status", a.status], ["Qualität", a.quality], ["Datenstand", zeit(a.datenstand)], ["Replay", a.replay]].forEach(([k, v]) => { const tr = el("tr"); tr.append(el("th", "", k), el("td", "", v == null || v === "" ? "–" : String(v))); tab.appendChild(tr); });
+    d.appendChild(tab);
+    const D = window.JZJ_DATA, halte = D && D.halte && D.halte[a.trip_id];
+    $("detail-tag").textContent = "";
+    if (halte && halte.length) {
+      $("detail-tag").textContent = "Halteliste: Momentaufnahme";
+      d.appendChild(el("p", "leer", `Haltefolge aus der Momentaufnahme von ${D.datenstand} (${D.quelle}), nicht live.`));
+      halte.forEach((h) => {
+        const r = el("div", "halt" + (h.name === a.next_stop ? " next" : ""));
+        const n = el("span"); n.append(el("i"), document.createTextNode(h.name));
+        const dd = el("span", klasse(h.delay), h.delay == null ? "–" : minText(h.delay));
+        r.append(el("span", "", h.soll || ""), n, el("span", "", h.erwartet || ""), dd); d.appendChild(r);
+      });
+    } else d.appendChild(el("p", "leer", "Keine Halteliste für diesen Zug (nicht in der Momentaufnahme)."));
+  };
+  const waehle = async (f, zoom) => {
+    gewaehlt = f.attributes.trip_id; zeichneListe(); zeigeDetail(f.attributes);
+    if (!f.geometry) return;
+    popupEl.location = f.geometry; popupEl.heading = `${f.attributes.linie || "Zug"} · berechnete Position (keine GPS-Messung)`;
+    popupEl.content = zugTabelle(f.attributes); popupEl.open = true;
+    if (zoom) { try { await mapEl.goTo({ target: f.geometry, zoom: Math.max(mapEl.zoom, 10) }); } catch (e) { /* unterbrochen */ } }
+  };
+  mapEl.addEventListener("arcgisViewClick", async (ev) => {
+    try {
+      const erg = await mapEl.hitTest(ev.detail);
+      const t = (erg.results || []).find((r) => r.type === "graphic" && r.graphic && r.graphic.attributes);
+      if (!t) { popupEl.open = false; return; }
+      const layer = t.layer || t.graphic.layer;
+      if (layer === zugLayer || t.graphic.attributes.__badge) {
+        const oid = t.graphic.attributes[zugLayer.objectIdField] ?? t.graphic.attributes.objectid;
+        const f = await ladeZug(oid);
+        if (f) waehle(f, false); else meldung("Zug konnte nicht nachgeladen werden (Objekt-ID " + oid + ").", true);
+      } else { popupEl.location = ev.detail.mapPoint; popupEl.heading = (layer && layer.title) || "Objekt"; popupEl.content = baueTabelle(t.graphic.attributes, layer); popupEl.open = true; }
+    } catch (e) { console.error(e); }
+  });
+
+  // ---------- Liste ----------
+  function zeichneListe() {
+    const tb = $("liste"); tb.replaceChildren();
+    const zeilen = alleZeilen ? aktuelleZeilen : aktuelleZeilen.slice(0, 5);
+    if (!zeilen.length) { const tr = el("tr"), td = el("td", "leer", "Keine aktuellen Positionen."); td.colSpan = 3; tr.appendChild(td); tb.appendChild(tr); }
+    zeilen.forEach((f) => {
+      const a = f.attributes, tr = el("tr", "z" + (a.trip_id === gewaehlt ? " an" : ""));
+      const b = el("td"); b.appendChild(el("b", "", a.linie || "–"));
+      tr.append(b, el("td", "", `→ ${a.destination || "–"} · ${a.next_stop || "–"}`), el("td", "st " + klasse(a.delay_s), minText(a.delay_s)));
+      tr.addEventListener("click", () => waehle(f, true)); tb.appendChild(tr);
+    });
+    $("liste-hinweis").textContent = `Sortiert nach Verspätung · ${aktuelleZeilen.length} von max. 200 geladen · Aktualisierung alle ${PANEL_S} s`;
+  }
+
+  // ---------- Panels aus dem Layer (Statistik serverseitig, keine Schätzung) ----------
+  async function aktualisiere() {
+    if (!zugLayer) return;
+    try {
+      const jungVorab = await bestimmeBezug();
+      const w = frisch();
+      const gueltig = (a) => a.filter((r) => r && Number.isFinite(Number(r.n)) && Number(r.n) > 0); // leere Gruppen ohne Werte verwerfen
+      let [grp, pk, ver, ausf, absch, jung, zeilen] = await Promise.all([
+        abfrage({ where: w, groupByFieldsForStatistics: ["linie", "replay"], outStatistics: [stat("count", "objectid", "n"), stat("max", "datenstand", "ds")] }),
+        abfrage({ where: w + ` AND delay_s < ${S0}`, groupByFieldsForStatistics: ["linie"], outStatistics: [stat("count", "objectid", "n")] }),
+        abfrage({ where: w + ` AND delay_s >= ${S0}`, groupByFieldsForStatistics: ["linie"], outStatistics: [stat("count", "objectid", "n")] }),
+        abfrage({ where: w + " AND status = 'ausgefallen'", outStatistics: [stat("count", "objectid", "n")] }),
+        abfrage({ where: w + " AND last_stop IS NOT NULL AND next_stop IS NOT NULL", groupByFieldsForStatistics: ["last_stop", "next_stop"], outStatistics: [stat("count", "objectid", "n"), stat("avg", "delay_s", "avg_d")] }),
+        abfrage({ where: "1=1", outStatistics: [stat("max", "datenstand", "ds")] }),
+        zugLayer.queryFeatures({ where: w, outFields: ["*"], orderByFields: ["delay_s DESC"], num: 200, returnGeometry: true }).then((r) => r.features),
+      ]);
+      grp = gueltig(grp); pk = gueltig(pk); ver = gueltig(ver); ausf = gueltig(ausf); absch = gueltig(absch);
+      console.log("[Lagezentrum] Bezug", new Date(bezug).toISOString(), "veraltet:", veraltet, "Gruppen:", grp.length, "Zeilen:", zeilen.length, "Rohbeispiel:", JSON.stringify(grp[0]));
+      const gesamt = grp.reduce((s, g) => s + Number(g.n), 0), anzPk = pk.reduce((s, g) => s + Number(g.n), 0), anzVer = ver.reduce((s, g) => s + Number(g.n), 0);
+      $("k-aktuell").textContent = gesamt.toLocaleString("de-DE");
+      $("k-pk").textContent = gesamt ? Math.round((anzPk / gesamt) * 100) + " %" : "–";
+      $("k-verspaet").textContent = anzVer.toLocaleString("de-DE");
+      $("k-ausf").textContent = ((ausf[0] && ausf[0].n) || 0).toLocaleString("de-DE");
+      const jungMs = jungVorab || (jung[0] && jung[0].ds); letzterStand = jungMs;
+      const linien = [...new Set(grp.map((g) => g.linie))].filter(Boolean);
+      $("abdeckung").textContent = `Datenabdeckung: ${linien.length} Linie(n) im Layer${linien.length ? " (" + linien.slice(0, 6).join(", ") + (linien.length > 6 ? " …" : "") + ")" : ""}`;
+      const reps = new Set(grp.map((g) => String(g.replay || "").toLowerCase()));
+      const art = !gesamt ? "keine Daten" : veraltet ? "VERALTET (letzter Stand, nicht live)" : reps.size === 1 && reps.has("nein") ? "live (Feld replay = nein)" : reps.has("ja") && reps.size === 1 ? "REPLAY" : "gemischt (live und Replay)";
+      $("fuss").textContent = `Positionen berechnet, keine GPS-Messung · Datenstand: jüngste Position ${zeit(jungMs)} (Abfrage ${new Date().toLocaleTimeString("de-DE")}) · Art: ${art} · Nur Positionen jünger als ${cfg.aktuellMin} min · Quelle: ${cfg.quelle}`;
+      $("pk-stand").textContent = `Stand ${zeit(jungMs)}`;
+      if (!gesamt) meldung(`Keine Positionen im Layer gefunden (Datenstand ${zeit(jungMs)}). Läuft die Velocity-Analyse?`, true);
+      else if (veraltet) meldung(`VERALTET: jüngster Datenstand ${new Date(jungMs).toLocaleString("de-DE")}, ${Math.round((Date.now() - jungMs) / 60000)} min alt. Gezeigt wird der letzte Stand, keine Live-Lage. Läuft die Velocity-Analyse?`, true);
+      else meldung("");
+
+      // Pünktlichkeit je Linie
+      const nach = {}; grp.forEach((g) => { nach[g.linie] = (nach[g.linie] || 0) + g.n; });
+      const pkMap = {}; pk.forEach((g) => { pkMap[g.linie] = g.n; });
+      const lb = $("linien"); lb.replaceChildren();
+      const zeile = (name, anteil, fett) => {
+        const r = el("div", "bar"), bar = el("span", "b"), i = el("i"); i.style.width = Math.round(anteil * 100) + "%"; i.style.background = anteil >= 0.8 ? "var(--gruen)" : anteil >= 0.6 ? "var(--orange)" : "var(--rot)"; bar.appendChild(i);
+        const n = fett ? el("b", "", name) : el("span", "", name); r.append(n, bar, el("span", "", Math.round(anteil * 100) + " %")); lb.appendChild(r);
+      };
+      Object.keys(nach).sort((a, b) => nach[b] - nach[a]).slice(0, 8).forEach((l) => zeile(l || "ohne Linie", (pkMap[l] || 0) / nach[l], false));
+      if (gesamt) zeile("Gesamt", anzPk / gesamt, true);
+      $("linien-hinweis").textContent = gesamt ? `Anteil mit Verspätung < ${cfg.schwellenMin[0]} min. Farbschwellen (≥ 80 % grün, ≥ 60 % orange) sind ein Vorschlag.` : "Keine aktuellen Daten.";
+
+      // Abschnitte (Ø Verspätung je Abschnitt letzter → nächster Halt)
+      const top = absch.filter((a) => a.avg_d != null).sort((a, b) => b.avg_d - a.avg_d).slice(0, 5);
+      const ab = $("abschnitte"); ab.replaceChildren();
+      top.forEach((a) => {
+        const r = el("div", "bar"); r.style.gridTemplateColumns = "1fr 90px";
+        r.append(el("span", "", `${a.last_stop} → ${a.next_stop} (${a.n})`), el("span", klasse(a.avg_d), "Ø " + minText(a.avg_d)));
+        ab.appendChild(r);
+      });
+      ab.appendChild(el("p", "leer", top.length ? "Zahl in Klammern = Züge im Abschnitt. Ø aus Verspätung der Züge im Abschnitt, nicht über die Zeit." : "Keine Abschnittsdaten."));
+      const h = $("hotspot"); h.replaceChildren(el("b", "", "Verspätungs-Hotspot"));
+      h.appendChild(document.createElement("br"));
+      if (top[0] && top[0].avg_d >= S0) { const t = top[0]; h.appendChild(el("span", "", `${t.last_stop} → ${t.next_stop} · Ø ${minText(t.avg_d)} · ${t.n} Zug/Züge · Datenstand ${zeit(jungMs)}`)); }
+      else h.appendChild(el("span", "leer", `Kein Abschnitt mit Ø-Verspätung ≥ ${cfg.schwellenMin[0]} min.`));
+
+      aktuelleZeilen = zeilen; zeichneListe();
+      if (gewaehlt) { const f = zeilen.find((z) => z.attributes.trip_id === gewaehlt); if (f) zeigeDetail(f.attributes); }
+    } catch (e) { console.error("Aktualisierung:", e); meldung("Abfrage des Zug-Layers fehlgeschlagen: " + (e && e.message ? e.message : e) + " (Details: Konsole F12)", true); }
+  }
+
+  // ---------- Start ----------
+  const zoomAufZuege = async (hinweis) => {
+    if (!zugLayer) return;
+    try {
+      const erg = await zugLayer.queryExtent({ where: frisch() });
+      if (erg && erg.count > 0 && erg.extent) {
+        const ex = erg.extent;
+        if (ex.width === 0 && ex.height === 0) await mapEl.goTo({ target: ex.center, zoom: 11 }); else await mapEl.goTo({ target: ex.clone().expand(1.4) });
+      } else if (hinweis) meldung(`Keine aktuellen Positionen (jünger als ${cfg.aktuellMin} min): Deutschlandansicht bleibt.`, true);
+    } catch (e) { console.warn("Zoom auf Züge:", e); }
+  };
+  $("zzug").addEventListener("click", () => zoomAufZuege(true));
+  try {
+    await mapEl.viewOnReady(); await mapEl.map.load();
+    await setzeBasemap(document.body.classList.contains("calcite-mode-light") ? "arcgis/light-gray" : "arcgis/dark-gray");
+    // Es werden KEINE Ebenen zur Laufzeit hinzugefügt (die KI-Embeddings kennen die Ebenenzahl der WebMap). Nur Filter und Intervall der vorhandenen Ebene.
+    zugLayer = mapEl.map.layers.toArray().find((l) => l.queryFeatures && new RegExp(cfg.zuegeLayerTitel, "i").test(l.title || "")) || null;
+    if (!zugLayer) { meldung("In der WebMap gibt es keine Ebene mit „" + cfg.zuegeLayerTitel + "“ im Titel.", true); }
+    else {
+      await zugLayer.load();
+      // Diagnose: warum erscheint welche Ebene (nicht)? Ausgabe in der Konsole (F12), Fehler zusätzlich im Hinweisfeld.
+      const probleme = [];
+      for (const l of mapEl.map.layers.toArray()) {
+        try {
+          const lv = await mapEl.view.whenLayerView(l);
+          console.log(`[Ebene] ${l.title}: sichtbar=${l.visible} minScale=${l.minScale} maxScale=${l.maxScale} geladen=${l.loadStatus} suspended=${lv.suspended} sichtbarBeiMassstab=${lv.visibleAtCurrentScale} Massstab=${Math.round(mapEl.view.scale)}`);
+          if (l.queryFeatureCount) l.queryFeatureCount().then((n) => console.log(`[Ebene] ${l.title}: ${n} Objekte`)).catch((e) => console.warn(`[Ebene] ${l.title}: Anzahl nicht abfragbar`, e));
+        } catch (e) { console.error("[Ebene] Fehler", l.title, e); probleme.push(l.title); }
+      }
+      if (probleme.length) setTimeout(() => meldung("Ebene(n) nicht darstellbar: " + probleme.join(", ") + " (Details: Konsole F12)", true), 1500);
+      zugLayer.refreshInterval = cfg.refreshS / 60; // Minuten
+      // Zugdarstellung wie in jegos App: Pfeil (Dreieck) in Verspätungsfarbe, gedreht nach `bearing`, Größe nach Maßstab (Renderer der vorhandenen Ebene ersetzen, keine neue Ebene).
+      // Darunter ein Linien-Piktogramm (Zug-Symbol + Liniennummer, als Grafik der Ansicht) ab Maßstab 1:1.500.000.
+      const rand = document.body.classList.contains("calcite-mode-light") ? "#FFFFFF" : "#10192B";
+      const pfeil = (c) => ({ type: "simple-marker", style: "triangle", size: 14, color: c, outline: { color: rand, width: 1.5 } });
+      zugLayer.renderer = { type: "class-breaks", field: "delay_s",
+        visualVariables: [{ type: "rotation", field: "bearing", rotationType: "geographic" },
+          { type: "size", valueExpression: "$view.scale", stops: [{ value: 600000, size: 16 }, { value: 3000000, size: 11 }, { value: 12000000, size: 7 }] }],
+        defaultSymbol: pfeil("#9AA7BD"),
+        classBreakInfos: [{ minValue: -1e9, maxValue: S0 - 1, symbol: pfeil("#3ec97b") }, { minValue: S0, maxValue: S1 - 1, symbol: pfeil("#F2A541") }, { minValue: S1, maxValue: 1e9, symbol: pfeil("#ff6b6b") }] };
+      zugLayer.labelsVisible = false; // die Beschriftung übernimmt das Piktogramm
+      const farbeDelay = (d) => (d == null ? "#9AA7BD" : d >= S1 ? "#ff6b6b" : d >= S0 ? "#F2A541" : "#3ec97b");
+      const badgeCache = new Map();
+      const badgeSym = (linie, delay) => {
+        const c = farbeDelay(delay), name = String(linie || "Zug").replace(/\s+/g, "").replace(/[<>&"']/g, ""), ck = c + "|" + name + "|" + rand;
+        if (!badgeCache.has(ck)) {
+          const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="58" height="24" viewBox="0 0 58 24"><rect x="1" y="1" width="56" height="22" rx="5" fill="${c}" stroke="${rand}" stroke-width="1.5"/>` +
+            `<g fill="#10192B"><rect x="7" y="5" width="12" height="11" rx="3"/><rect x="9" y="7" width="3.5" height="3.5" fill="${c}"/><rect x="13.5" y="7" width="3.5" height="3.5" fill="${c}"/>` +
+            `<rect x="8" y="17" width="10" height="1.6" rx=".8"/><circle cx="10" cy="20" r="1.3"/><circle cx="16" cy="20" r="1.3"/></g>` +
+            `<text x="24" y="16.5" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="700" fill="#10192B">${name}</text></svg>`;
+          badgeCache.set(ck, { type: "picture-marker", url: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg), width: 58, height: 24, yoffset: 20 });
+        }
+        return badgeCache.get(ck);
+      };
+      let badgeLaeuft = false;
+      const zeichneBadges = async () => {
+        const v = mapEl.view; if (!v || badgeLaeuft) return; badgeLaeuft = true;
+        try {
+          const [Graphic] = await $arcgis.import(["@arcgis/core/Graphic.js"]);
+          const alt = v.graphics.toArray().filter((g) => g.attributes && g.attributes.__badge); v.graphics.removeMany(alt);
+          if (v.scale > 1500000) return;
+          const r = await zugLayer.queryFeatures({ where: frisch(), geometry: v.extent, outFields: [zugLayer.objectIdField, "linie", "delay_s"], num: 1500, returnGeometry: true });
+          v.graphics.addMany(r.features.map((f) => new Graphic({ geometry: f.geometry, symbol: badgeSym(f.attributes.linie, f.attributes.delay_s), attributes: { __badge: true, [zugLayer.objectIdField]: f.attributes[zugLayer.objectIdField] } })));
+        } catch (e) { console.warn("Piktogramme:", e); } finally { badgeLaeuft = false; }
+      };
+      const [reactiveUtils] = await $arcgis.import(["@arcgis/core/core/reactiveUtils.js"]);
+      let badgeTimer = null;
+      reactiveUtils.watch(() => mapEl.view.stationary, (s) => { if (s) { clearTimeout(badgeTimer); badgeTimer = setTimeout(zeichneBadges, 300); } });
+      setInterval(zeichneBadges, PANEL_S * 1000);
+      zeichneBadges();
+      await aktualisiere(); setInterval(aktualisiere, PANEL_S * 1000); // bestimmt auch den Bezug des Frische-Fensters
+      const setzeFilter = () => { zugLayer.definitionExpression = frisch(); };
+      setzeFilter(); setInterval(setzeFilter, 60000);
+      // Startansicht = Deutschland (Ausschnitt der WebMap). Auf Züge zoomt nur der Knopf ➤ oder ein Klick in der Liste.
+    }
+  } catch (e) {
+    console.error(e);
+    meldung("Karte konnte nicht geladen werden: " + (e && e.message ? e.message : e) + " – Prüfen: angemeldet? WebMap und Layer für dein Konto sichtbar?", true);
+  }
+</script>
+</body>
+</html>

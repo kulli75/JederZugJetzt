@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Jeder Zug. Jetzt. – Leitstand</title>
+  <script src="config.js"></script>
+  <link rel="stylesheet" href="gemeinsam.css" />
+  <link rel="stylesheet" href="app.css" />
+  <script type="module" src="https://js.arcgis.com/5.2/"></script>
+  <script type="module">
+    const [identityManager, OAuthInfo, esriConfig] = await $arcgis.import(["@arcgis/core/identity/IdentityManager.js", "@arcgis/core/identity/OAuthInfo.js", "@arcgis/core/config.js"]);
+    const c = window.JZJ_CONFIG; esriConfig.applicationName = "JZJ Leitstand";
+    identityManager.registerOAuthInfos([new OAuthInfo({ appId: c.appId, portalUrl: c.portalUrl })]);
+  </script>
+</head>
+<body class="calcite-mode-dark" data-m="karte">
+<div class="app">
+  <nav class="rail box" id="rail" aria-label="Bereiche">
+    <button type="button" class="an" data-d="karte"><span>🗺</span>Karte</button>
+    <button type="button" data-d="zuege"><span>🚆</span>Züge</button>
+    <button type="button" data-d="analysen"><span>📊</span>Analysen</button>
+    <button type="button" data-d="meldungen"><span>⚠</span>Meldungen</button>
+    <button type="button" data-d="filter"><span>⚙</span>Filter</button>
+    <button type="button" class="nur-mobil" data-d="lage" style="flex-direction:column;align-items:center"><span>📈</span>Lage</button>
+  </nav>
+  <header class="kopf box">
+    <div class="logo"><h1>Jeder Zug. <span>Jetzt.</span></h1><small>Die Bahn-Livekarte</small></div>
+    <form class="suche" id="suche-form"><input type="search" id="suche" placeholder="Ort, Linie oder Zugnummer …" aria-label="Ort, Linie oder Zugnummer suchen" /><button type="submit">Suchen</button></form>
+    <span class="klein" id="suche-hinweis"></span>
+    <button id="modus" type="button" aria-label="Zwischen hellem und dunklem Modus wechseln">Hell</button>
+  </header>
+
+  <main class="box karte" id="p-karte">
+    <div id="status" role="status"></div>
+    <arcgis-map id="karte" popup-disabled>
+      <arcgis-popup slot="popup"></arcgis-popup>
+      <arcgis-scale-bar slot="bottom-left" unit="metric"></arcgis-scale-bar>
+    </arcgis-map>
+    <arcgis-search id="ortssuche" reference-element="karte" style="display:none"></arcgis-search>
+    <div class="modi"><button type="button" class="an">● Live</button><button type="button" disabled title="folgt: keine Prognose im Layer">Prognose · folgt</button></div>
+    <select id="f-zuege" class="alle" aria-label="Welche Züge anzeigen"><option value="">Alle Züge</option><option value="v">Nur verspätete</option><option value="s">Nur stark verspätete</option><option value="p">Nur pünktliche</option></select>
+    <div class="zoom" style="left:14px;top:64px"><button type="button" id="zin" aria-label="Hineinzoomen">+</button><button type="button" id="zout" aria-label="Herauszoomen">−</button><button type="button" id="zzug" aria-label="Auf Züge zoomen" title="Auf Züge zoomen">➤</button></div>
+    <div class="box drawer" id="drawer" hidden><h2 id="drawer-t"></h2><div id="drawer-i"></div></div>
+  </main>
+
+  <aside class="rechts">
+    <section class="box k"><h3>Züge aktuell</h3><div class="kopf-karte"><span class="zahl-gross" id="k-aktuell">–</span></div><span class="klein" id="k-abd"></span></section>
+    <section class="box k"><h3>Pünktlichkeit jetzt <span class="tag">„heute“ folgt</span></h3><div class="reihe" id="k-donut"></div></section>
+    <section class="box k"><h3>Aktuelle Meldungen <span class="badge" id="k-meld-n">–</span></h3><div id="k-meld"></div><span class="klein">Automatisch aus den Daten (Verspätung ≥ Schwelle), keine KI-Meldungen und keine Ursachen.</span></section>
+    <section class="box k"><h3>Zugstatus</h3><div class="legende" id="k-status"></div></section>
+  </aside>
+  <footer class="fuss klein" id="fuss"></footer>
+</div>
+<script>document.getElementById("karte").setAttribute("item-id", window.JZJ_CONFIG.webmapId);</script>
+<script type="module">
+  import { cfg, S0, S1, $, el, klasse, minText, zeit, zahl, prozent, FARBEN, KATEGORIEN, kategorieWhere, kategorie, donut, balken, initModus, holeStats, holeZuege, veraltetText, artText, starteKarte, meldung } from "./gemeinsam.js";
+  const mapEl = $("karte"); initModus($("modus"), mapEl);
+  let ctx = null, offen = "karte", letzte = null; const aktiv = new Set(["fern", "regional", "sbahn", "sonstige"]), statusAus = new Set();
+  const katNamen = { ...Object.fromEntries(Object.entries(KATEGORIEN).map(([k, v]) => [k, v.name])), sonstige: "Sonstige" };
+  const baueFilter = () => { const v = $("f-zuege").value, w = { v: `delay_s >= ${S0}`, s: `delay_s >= ${S1}`, p: `delay_s < ${S0}` }[v] || ""; return [kategorieWhere(aktiv), w].filter(Boolean).join(" AND "); };
+  $("f-zuege").addEventListener("change", () => tick());
+  $("zin").addEventListener("click", () => ctx && ctx.zoomRein()); $("zout").addEventListener("click", () => ctx && ctx.zoomRaus()); $("zzug").addEventListener("click", () => ctx && ctx.zoomAufZuege());
+
+  // Zeile für Zugliste/Meldungen, Klick wählt den Zug und zoomt
+  const zugZeile = (f) => { const a = f.attributes, r = el("button", "zeile"); r.type = "button"; const d = el("b", klasse(a.delay_s), minText(a.delay_s));
+    r.append(el("b", "", a.linie || "–"), el("span", "", `→ ${a.destination || "–"} · ${a.next_stop || "–"}`), d); r.addEventListener("click", () => ctx.waehle(f, true)); return r; };
+  const titel = { zuege: "Züge unterwegs (nach Verspätung)", analysen: "Analysen", meldungen: "Meldungen: Verspätung ≥ Schwelle", filter: "Filter" };
+  async function zeichneDrawer() {
+    const dr = $("drawer"); dr.hidden = offen === "karte" || offen === "lage"; if (offen === "karte" || offen === "lage" || !ctx) return;
+    $("drawer-t").textContent = titel[offen]; const inh = $("drawer-i"); inh.replaceChildren();
+    if (offen === "zuege") (await holeZuege(ctx, { num: 60 })).forEach((f) => inh.appendChild(zugZeile(f)));
+    else if (offen === "meldungen") { const l = await holeZuege(ctx, { num: 60, where: `delay_s >= ${S1}` }); l.forEach((f) => inh.appendChild(zugZeile(f))); if (!l.length) inh.appendChild(el("p", "klein", "Keine Züge mit Verspätung ≥ Schwelle.")); }
+    else if (offen === "analysen" && letzte) {
+      inh.appendChild(el("h3", "", "Ø Verspätung nach Linie (Top 8)")); const top = letzte.linien.filter((l) => l.avg != null).sort((a, b) => b.avg - a.avg).slice(0, 8), mx = Math.max(1, ...top.map((l) => l.avg));
+      top.forEach((l) => inh.appendChild(balken(`${l.linie || "ohne Linie"} (${l.n})`, l.avg, mx, FARBEN.o, "Ø " + Math.round(l.avg / 60) + " min")));
+      inh.appendChild(el("h3", "", "Ø Verspätung nach Abschnitt (Top 5)")); const mxa = Math.max(1, ...letzte.abschnitte.slice(0, 5).map((a) => a.avg));
+      letzte.abschnitte.slice(0, 5).forEach((a) => inh.appendChild(balken(`${a.von} → ${a.nach} (${a.n})`, a.avg, mxa, FARBEN.o, "Ø " + minText(a.avg))));
+    } else if (offen === "filter") {
+      inh.appendChild(el("p", "klein", "Zugkategorie (abgeleitet aus Liniennamen, Vorschlag)"));
+      Object.keys(katNamen).forEach((k) => { const l = el("label", "chk"), c = el("input"); c.type = "checkbox"; c.checked = aktiv.has(k); l.append(c, el("span", "", katNamen[k]), el("b", "", letzte ? zahl(letzte.kat[k]) : "")); inh.appendChild(l); c.addEventListener("change", () => { c.checked ? aktiv.add(k) : aktiv.delete(k); tick(); }); });
+      inh.appendChild(el("p", "klein", "Verspätungsstufe: über die Auswahl „Alle Züge“ oben rechts auf der Karte."));
+    }
+  }
+  $("rail").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; offen = b.dataset.d; document.body.dataset.m = offen === "lage" ? "lage" : "karte"; setTimeout(() => window.dispatchEvent(new Event("resize")), 60); document.querySelectorAll("#rail button").forEach((x) => x.classList.toggle("an", x === b)); zeichneDrawer(); });
+
+  // Suche: erst Linie/Zugnummer im Layer (Abfrage), sonst Ortssuche (Esri-Komponente arcgis-search)
+  $("suche-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault(); const t = $("suche").value.trim(), h = $("suche-hinweis"); if (!t || !ctx) return; h.textContent = "Suche …";
+    try {
+      const safe = t.replace(/'/g, "''").toUpperCase();
+      const r = await ctx.layer.queryFeatures({ where: `(UPPER(linie) = '${safe}' OR UPPER(trip_id) = '${safe}') AND ` + `datenstand >= ${ctx.bezug - cfg.aktuellMin * 60000}`, outFields: ["*"], returnGeometry: true, num: 200 });
+      if (r.features.length) {
+        h.textContent = `${r.features.length} Zug/Züge zu „${t}“ gefunden`;
+        if (r.features.length === 1) ctx.waehle(r.features[0], true); else { const ext = r.features.map((f) => f.geometry); await mapEl.goTo(ext); offen = "zuege"; }
+        return;
+      }
+      const s = $("ortssuche"); h.textContent = `Kein Zug „${t}“. Ortssuche …`; await s.search(t); h.textContent = `Ortssuche für „${t}“ ausgeführt.`;
+    } catch (e) { console.error("Suche:", e); h.textContent = "Suche fehlgeschlagen (Details: Konsole F12)."; }
+  });
+
+  async function tick() {
+    if (!ctx) return;
+    try {
+      ctx.filter = baueFilter(); await ctx.setzeFilter();
+      const s = await holeStats(ctx, { abschnitte: offen === "analysen" }); letzte = s;
+      $("k-aktuell").textContent = zahl(s.gesamt); $("k-abd").textContent = `${s.linien.length} Linie(n) im Layer`;
+      const dk = $("k-donut"); dk.replaceChildren();
+      const teile = [["Pünktlich", FARBEN.g, s.pk], [`≤ ${cfg.schwellenMin[1]} min (leicht)`, FARBEN.o, s.leicht], [`≥ ${cfg.schwellenMin[1]} min`, FARBEN.r, s.stark], ["Ausfall (Status)", FARBEN.n, s.ausf]];
+      const lg = el("div", "legende"); teile.forEach(([n, f, w]) => { const d = el("div"), p = el("i"); p.style.background = f; d.append(p, el("span", "", n), el("b", "", prozent(w, s.gesamt))); lg.appendChild(d); });
+      dk.append(donut(teile.map(([n, f, w]) => ({ farbe: f, wert: w })), prozent(s.pk, s.gesamt)), lg);
+      const st = $("k-status"); st.replaceChildren(); teile.forEach(([n, f, w]) => { const d = el("div"), p = el("i"); p.style.background = f; d.append(p, el("span", "", n), el("b", "", zahl(w))); st.appendChild(d); });
+      // Meldungen = die drei stärksten Verspätungen
+      const m = await holeZuege(ctx, { num: 3, where: `delay_s >= ${S1}` }); $("k-meld-n").textContent = zahl(s.stark);
+      const mb = $("k-meld"); mb.replaceChildren(); m.forEach((f) => mb.appendChild(zugZeile(f))); if (!m.length) mb.appendChild(el("p", "klein", "Keine Verspätungen ≥ Schwelle."));
+      meldung(!s.gesamt ? `Keine Positionen im Bereich (Datenstand ${zeit(ctx.jung)}). Läuft die Velocity-Analyse?` : veraltetText(ctx), !s.gesamt || ctx.veraltet);
+      $("fuss").textContent = `Positionen berechnet, keine GPS-Messung · Datenstand: jüngste Position ${zeit(ctx.jung)} (Abfrage ${new Date().toLocaleTimeString("de-DE")}) · Art: ${artText(ctx, s)} · Quelle: ${cfg.quelle}`;
+      ctx.zeichneBadges(); if (offen !== "karte" && offen !== "lage") zeichneDrawer();
+    } catch (e) { console.error("Aktualisierung:", e); meldung("Abfrage des Zug-Layers fehlgeschlagen: " + (e && e.message ? e.message : e) + " (Details: Konsole F12)", true); }
+  }
+  try { ctx = await starteKarte(mapEl, {}); await tick(); setInterval(tick, cfg.panelS * 1000); }
+  catch (e) { console.error(e); meldung("Karte konnte nicht geladen werden: " + (e && e.message ? e.message : e) + " – angemeldet? WebMap und Layer sichtbar?", true); }
+</script>
+</body>
+</html>

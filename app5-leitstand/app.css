@@ -1,0 +1,31 @@
+/* App 5 · Layout nach Mockup 3: Navigationsleiste links, Suche oben, Karte, Kennzahlen rechts */
+.app { height:100%; padding:12px; display:grid; gap:12px; grid-template-columns:84px minmax(0,1fr) 340px; grid-template-rows:76px minmax(0,1fr) 28px; grid-template-areas:"rail kopf kopf" "rail karte rechts" "fuss fuss fuss"; }
+.rail { grid-area:rail; display:flex; flex-direction:column; gap:6px; padding:8px 6px; } .rail button { display:flex; flex-direction:column; align-items:center; gap:4px; padding:12px 4px; border:1px solid transparent; background:none; font-size:12px; }
+.rail button span { font-size:22px; } .rail button.an { border-color:var(--orange); color:var(--text); background:rgba(242,165,65,.14); }
+.kopf { grid-area:kopf; display:flex; align-items:center; gap:18px; padding:0 18px; min-width:0; }
+.suche { display:flex; gap:6px; margin-left:auto; } .suche input { width:min(340px, 30vw); padding:9px 14px; font-size:14px; }
+.karte { grid-area:karte; position:relative; overflow:hidden; border-color:var(--lab); } .karte arcgis-map { position:absolute; inset:0; }
+.modi { position:absolute; left:14px; top:14px; z-index:2; display:flex; border-radius:8px; overflow:hidden; border:1px solid var(--linie); background:var(--glas); }
+.modi button { border:0; border-radius:0; background:none; } .modi button.an { color:var(--text); background:rgba(242,165,65,.18); }
+.alle { position:absolute; right:14px; top:14px; z-index:2; background:var(--glas); }
+.drawer { position:absolute; left:64px; top:64px; bottom:50px; width:340px; z-index:3; padding:12px 14px; overflow:auto; } .drawer h2 { font-size:15px; margin-bottom:8px; } .drawer h3 { font-size:12px; margin:8px 0 2px; color:var(--lab); }
+.zeile { display:grid; grid-template-columns:52px 1fr auto; gap:8px; width:100%; text-align:left; margin:2px 0; font-size:12.5px; }
+.chk { display:flex; align-items:center; gap:8px; font-size:12.5px; padding:3px 0; } .chk b { margin-left:auto; }
+.rechts { grid-area:rechts; display:flex; flex-direction:column; gap:10px; min-height:0; overflow:auto; }
+.k { padding:12px 14px; } .k h3 { font-size:14px; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center; gap:8px; } .k .donut { width:110px; height:110px; } .reihe { display:flex; align-items:center; gap:14px; }
+.badge { background:var(--orange); color:#10192B; border-radius:999px; padding:1px 9px; font-size:12px; font-weight:700; }
+.fuss { grid-area:fuss; display:flex; align-items:center; justify-content:center; text-align:center; }
+
+.nur-mobil { display:none; }
+/* Mobil (iPhone 17 Pro Max): Navigationsleiste unten, Karte oder Lage (Kennzahlen), Listen als Bottom-Sheet */
+@media (max-width:640px) {
+  .nur-mobil { display:flex; }
+  .app { height:100dvh; padding:calc(6px + env(safe-area-inset-top)) 8px calc(78px + env(safe-area-inset-bottom)); gap:8px; grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) auto; grid-template-areas:"kopf" "haupt" "fuss"; }
+  .rail { position:fixed; left:0; right:0; bottom:0; z-index:30; flex-direction:row; gap:4px; border-radius:0; border-width:1px 0 0; padding:6px 6px calc(6px + env(safe-area-inset-bottom)); }
+  .rail button { flex:1; padding:6px 2px; min-height:52px; font-size:10.5px; } .rail button span { font-size:18px; }
+  .kopf { flex-wrap:wrap; gap:8px; padding:8px 12px; } .kopf .logo { margin-right:auto; } .suche { margin-left:0; width:100%; order:3; } .suche input { flex:1; width:auto; min-width:0; } #suche-hinweis { order:4; width:100%; }
+  .karte, .rechts { grid-area:haupt; } .rechts { display:none; } body[data-m="lage"] .rechts { display:flex; } body[data-m="lage"] .karte { display:none; }
+  .modi { top:10px; left:10px; } .alle { top:10px; right:10px; max-width:46%; } .zoom { left:10px !important; top:64px !important; }
+  .drawer { left:8px; right:8px; top:auto; bottom:8px; width:auto; max-height:58%; }
+  .fuss { display:block; text-align:left; font-size:10px; line-height:1.35; padding:0 4px; }
+}

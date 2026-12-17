@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Jeder Zug. Jetzt. – Startseite</title>
+<style>
+  :root { --bg:#10192B; --fl:#14233C; --linie:#2B4A7A; --text:#FFFFFF; --sek:#DDE6F5; --orange:#F2A541; --glow:#FFB75A; --lab:#79B8FF; }
+  * { box-sizing:border-box; } body { margin:0; min-height:100%; background:radial-gradient(1200px 700px at 30% 0%, #14284a 0%, var(--bg) 60%); color:var(--text); font-family:"Avenir Next","Segoe UI",system-ui,sans-serif; padding:40px 32px; }
+  h1 { margin:0; font-size:44px; } h1 span { color:var(--orange); } .sub { color:var(--lab); font-size:17px; margin:4px 0 28px; }
+  .raster { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px; max-width:1200px; }
+  a.karte { display:block; text-decoration:none; color:inherit; background:rgba(20,35,60,.86); border:1px solid var(--linie); border-radius:14px; padding:20px 22px; transition:border-color .15s, transform .15s; }
+  a.karte:hover, a.karte:focus-visible { border-color:var(--orange); transform:translateY(-2px); outline:none; }
+  a.karte h2 { margin:0 0 6px; font-size:20px; } a.karte p { margin:0 0 12px; color:var(--sek); font-size:14px; line-height:1.5; }
+  .url { font-size:12px; color:var(--lab); font-family:Consolas,monospace; } .tag { display:inline-block; font-size:10px; letter-spacing:.08em; text-transform:uppercase; border:1px solid var(--linie); border-radius:999px; padding:1px 9px; color:var(--glow); margin-bottom:8px; }
+  .hinweis { max-width:1200px; margin-top:28px; font-size:12.5px; color:var(--sek); line-height:1.6; opacity:.9; }
+  .hinweis b { color:var(--glow); }
+</style>
+</head>
+<body>
+<h1>Jeder Zug. <span>Jetzt.</span></h1>
+<p class="sub">Startseite · Lagebild-Apps (Hackathon 16./17.12.2026)</p>
+<div class="raster" id="raster"></div>
+<p class="hinweis"><b>Hinweis:</b> Die Apps melden sich per SSO bei ArcGIS Online an und brauchen dafür eine eingetragene Redirect-URI je Adresse (Port). Positionen sind berechnet, keine GPS-Messung. Kennzahlen stammen aus Abfragen des Layers JZJ_Zugpositionen_StoreLatest, der Datenstand steht jeweils in der Fußzeile der App. Läuft eine App nicht, ist ihr lokaler Server nicht gestartet (<code>apps-gemeinsam\app_starten.ps1</code>).</p>
+<script>
+  const apps = [
+    { t: "Karte und KI-Assistent", b: "Live-Karte mit Kennzahlen, Filter, Detailleiste je Zug und eingebettetem Esri-KI-Assistenten.", port: 5173, pfad: "app3-karte-ki/", tag: "App 3" },
+    { t: "Dashboard", b: "Kacheln und Diagramme: Pünktlichkeit, Linien, Abschnitte, Zugstatus, Zugtypen. Ohne Karte.", port: 5174, pfad: "app4-dashboard/", tag: "App 4" },
+    { t: "Leitstand", b: "Karte mit Navigationsleiste, Suche nach Ort, Linie oder Zugnummer, Meldungen und Zugstatus.", port: 5175, pfad: "app5-leitstand/", tag: "App 5" },
+    { t: "Lagezentrum", b: "Karte mit Zugliste, Zugdetails, Pünktlichkeit nach Linien, Abschnitten und KI-Assistent.", port: 5176, pfad: "app2-lagezentrum/", tag: "App 2" },
+  ];
+  const r = document.getElementById("raster");
+  const lokal = ["localhost", "127.0.0.1"].includes(location.hostname); // lokal: je App ein Port, gehostet: Unterordner
+  apps.forEach((a) => {
+    const url = lokal ? `http://localhost:${a.port}/` : new URL(a.pfad, location.href).href, l = document.createElement("a"); l.className = "karte"; l.href = url;
+    const tag = document.createElement("span"); tag.className = "tag"; tag.textContent = a.tag;
+    const h = document.createElement("h2"); h.textContent = a.t; const p = document.createElement("p"); p.textContent = a.b;
+    const u = document.createElement("span"); u.className = "url"; u.textContent = url;
+    l.append(tag, h, p, u); r.appendChild(l);
+  });
+</script>
+</body>
+</html>
