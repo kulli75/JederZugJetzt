@@ -29,3 +29,4 @@
   .drawer { left:8px; right:8px; top:auto; bottom:8px; width:auto; max-height:58%; }
   .fuss { display:block; text-align:left; font-size:10px; line-height:1.35; padding:0 4px; }
 }
+@media (max-width:640px) { .rail button .ico { width:22px; height:22px; } }

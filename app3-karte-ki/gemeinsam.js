@@ -56,7 +56,7 @@ export function balken(name, wert, max, farbe, text) {
 export function initModus(knopf, mapEl) {
   const setzen = (hell) => {
     document.body.classList.toggle("calcite-mode-light", hell); document.body.classList.toggle("calcite-mode-dark", !hell);
-    if (knopf) knopf.textContent = hell ? "Dunkel" : "Hell";
+    if (knopf) { knopf.replaceChildren(window.jzjIcon(hell ? "mond" : "sonne")); const t = hell ? "Dunklen Modus einschalten" : "Hellen Modus einschalten"; knopf.title = t; knopf.setAttribute("aria-label", t); }
     if (mapEl && mapEl.map) setzeBasemap(mapEl, hell);
     try { localStorage.setItem("jzj-modus", hell ? "hell" : "dunkel"); } catch (e) { /* ignorieren */ }
   };

@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Jeder Zug. Jetzt. – Karte und KI-Assistent</title>
   <script src="config.js"></script>
+  <script src="icons.js"></script>
   <link rel="stylesheet" href="gemeinsam.css" />
   <link rel="stylesheet" href="app.css" />
   <script type="module" src="https://js.arcgis.com/5.2/"></script>
@@ -25,7 +26,7 @@
       <button type="button" data-t="projekt">Über das Projekt</button>
     </nav>
     <div class="uhr"><b id="uhr-z"></b><span id="uhr-d" class="klein"></span></div>
-    <button id="modus" type="button" aria-label="Zwischen hellem und dunklem Modus wechseln">Hell</button>
+    <button id="modus" type="button" class="icon-knopf" aria-label="Hellen Modus einschalten" title="Hellen Modus einschalten"><i data-icon="sonne"></i></button>
   </header>
 
   <aside class="links">
@@ -49,7 +50,7 @@
     <arcgis-map id="karte" popup-disabled><arcgis-popup slot="popup"></arcgis-popup></arcgis-map>
     <div class="modi"><button type="button" class="an">● Live</button><button type="button" disabled title="folgt: keine Prognose im Layer">Prognose · folgt</button></div>
     <select id="f-zuege" class="alle" aria-label="Welche Züge anzeigen"><option value="">Alle Züge</option><option value="v">Nur verspätete</option><option value="s">Nur stark verspätete</option></select>
-    <div class="zoom" style="left:14px;top:64px"><button type="button" id="zin" aria-label="Hineinzoomen">+</button><button type="button" id="zout" aria-label="Herauszoomen">−</button><button type="button" id="zzug" aria-label="Auf Züge zoomen" title="Auf Züge zoomen">➤</button></div>
+    <div class="zoom" style="left:14px;top:64px"><button type="button" id="zin" aria-label="Hineinzoomen"><i data-icon="plus"></i></button><button type="button" id="zout" aria-label="Herauszoomen"><i data-icon="minus"></i></button><button type="button" id="zzug" aria-label="Auf Züge zoomen" title="Auf Züge zoomen"><i data-icon="ziel"></i></button></div>
     <div class="box analysen" id="analysen" hidden>
       <h2>Analysen <span class="tag">jetzt, aus dem Layer</span></h2>
       <h3>Ø Verspätung nach Linie (Top 8)</h3><div id="a-linien"></div>
@@ -68,7 +69,7 @@
 
   <footer class="fuss klein" id="fuss"></footer>
 </div>
-<nav class="mnav" aria-label="Ansicht"><button type="button" class="an" data-m="karte"><span>🗺</span>Karte</button><button type="button" data-m="kenn"><span>📊</span>Lage</button><button type="button" data-m="ki"><span>💬</span>KI</button></nav>
+<nav class="mnav" aria-label="Ansicht"><button type="button" class="an" data-m="karte"><i data-icon="karte"></i>Karte</button><button type="button" data-m="kenn"><i data-icon="lage"></i>Lage</button><button type="button" data-m="ki"><i data-icon="ki"></i>KI</button></nav>
 <dialog id="projekt"><h2>Über das Projekt</h2>
   <p style="margin:8px 0">„Jeder Zug. Jetzt.“ (Hackathon 16./17.12.2026): Velocity erkennt, KI erklärt, das Ergebnis erscheint im Lagebild.</p>
   <p class="klein">Positionen sind berechnet, keine GPS-Messung. Kennzahlen stammen aus Abfragen des Feature Layers JZJ_Zugpositionen_StoreLatest, nicht aus Schätzungen. Jede Aussage nennt ihren Datenstand. Ursachen sind nur Vermutungen. Schwellen (3/6 min), 15-min-Frische und Zugkategorien sind Vorschläge. Kein Ersatz für betriebliche Leitsysteme.</p>

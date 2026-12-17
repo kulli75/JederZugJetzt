@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Jeder Zug. Jetzt. – Lagezentrum</title>
   <script src="config.js"></script>
+  <script src="icons.js"></script>
   <script src="data/momentaufnahme_jego.js"></script>
   <link rel="stylesheet" href="style.css" />
   <!-- Maps SDK for JavaScript 5.2 per CDN (wie App 1): Core API, Komponenten und Calcite -->
@@ -32,7 +33,7 @@
       <div class="kachel" role="listitem"><i></i><div><b id="k-verspaet">–</b><span>mit Verspätung</span></div></div>
       <div class="kachel" role="listitem"><i style="border-color:var(--rot)"></i><div><b id="k-ausf">–</b><span>Status „ausgefallen“</span></div></div>
     </div>
-    <button id="modus" type="button" aria-label="Zwischen hellem und dunklem Modus wechseln">Hell</button>
+    <button id="modus" type="button" class="icon-knopf" aria-label="Hellen Modus einschalten" title="Hellen Modus einschalten"><i data-icon="sonne"></i></button>
   </header>
 
   <aside class="spalte links">
@@ -58,7 +59,7 @@
       <arcgis-popup slot="popup"></arcgis-popup>
     </arcgis-map>
     <div class="box leg" id="leg"></div>
-    <div class="zoom"><button type="button" id="zin" aria-label="Hineinzoomen">+</button><button type="button" id="zout" aria-label="Herauszoomen">−</button><button type="button" id="zzug" aria-label="Auf Züge zoomen" title="Auf Züge zoomen">➤</button></div>
+    <div class="zoom"><button type="button" id="zin" aria-label="Hineinzoomen"><i data-icon="plus"></i></button><button type="button" id="zout" aria-label="Herauszoomen"><i data-icon="minus"></i></button><button type="button" id="zzug" aria-label="Auf Züge zoomen" title="Auf Züge zoomen"><i data-icon="ziel"></i></button></div>
     <div class="box hotspot" id="hotspot"><b>Verspätungs-Hotspot</b><br><span class="leer">wird geladen …</span></div>
   </main>
 
@@ -91,7 +92,7 @@
     <div class="info" id="fuss"></div>
   </footer>
 </div>
-<nav class="mnav" aria-label="Ansicht"><button type="button" class="an" data-m="karte"><span>🗺</span>Karte</button><button type="button" data-m="zuege"><span>🚆</span>Züge</button><button type="button" data-m="lage"><span>📊</span>Lage und KI</button></nav>
+<nav class="mnav" aria-label="Ansicht"><button type="button" class="an" data-m="karte"><i data-icon="karte"></i>Karte</button><button type="button" data-m="zuege"><i data-icon="zug"></i>Züge</button><button type="button" data-m="lage"><i data-icon="lage"></i>Lage und KI</button></nav>
 
 <script>
   /* Die Karte laedt die WebMap (Ebenen, Farben, Beschriftung kommen von dort). Laeuft vor dem Start der Komponente. */
@@ -132,7 +133,7 @@
   };
   const setModus = (hell) => {
     document.body.classList.toggle("calcite-mode-light", hell); document.body.classList.toggle("calcite-mode-dark", !hell);
-    $("modus").textContent = hell ? "Dunkel" : "Hell";
+    { const m = $("modus"); m.replaceChildren(window.jzjIcon(hell ? "mond" : "sonne")); const tt = hell ? "Dunklen Modus einschalten" : "Hellen Modus einschalten"; m.title = tt; m.setAttribute("aria-label", tt); }
     if (mapEl.map) setzeBasemap(hell ? "arcgis/light-gray" : "arcgis/dark-gray");
     try { localStorage.setItem("jzj-modus", hell ? "hell" : "dunkel"); } catch (e) { /* ignorieren */ }
   };

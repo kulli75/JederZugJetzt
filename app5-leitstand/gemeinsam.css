@@ -46,3 +46,9 @@ dialog { background:var(--fl); color:var(--text); border:1px solid var(--linie);
   .logo h1 { font-size:22px; } .logo small { font-size:11px; }
   dialog { max-width:calc(100vw - 32px); }
 }
+
+/* Symbole und Icon-Knöpfe */
+.ico { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+.icon-knopf { width:44px; height:44px; padding:0; display:inline-flex; align-items:center; justify-content:center; }
+.zoom button { display:flex; align-items:center; justify-content:center; } .zoom .ico { width:20px; height:20px; }
+.rail button .ico, .mnav button .ico { width:24px; height:24px; }

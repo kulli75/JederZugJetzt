@@ -82,3 +82,9 @@ button:hover, button:focus-visible { border-color:var(--orange); color:var(--tex
   .fuss { padding:6px 10px; } .fuss .nav { display:none; } .fuss .info { margin-left:0; text-align:left; font-size:10px; }
 }
 @media (max-width:640px) { .kacheln { scrollbar-width:none; } .kacheln::-webkit-scrollbar { display:none; } }
+
+/* Symbole und Icon-Knöpfe */
+.ico { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+.icon-knopf { width:44px; height:44px; padding:0; display:inline-flex; align-items:center; justify-content:center; }
+.zoom button { display:flex; align-items:center; justify-content:center; } .zoom .ico { width:20px; height:20px; }
+.rail button .ico, .mnav button .ico { width:24px; height:24px; }

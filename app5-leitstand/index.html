@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Jeder Zug. Jetzt. – Leitstand</title>
   <script src="config.js"></script>
+  <script src="icons.js"></script>
   <link rel="stylesheet" href="gemeinsam.css" />
   <link rel="stylesheet" href="app.css" />
   <script type="module" src="https://js.arcgis.com/5.2/"></script>
@@ -17,18 +18,18 @@
 <body class="calcite-mode-dark" data-m="karte">
 <div class="app">
   <nav class="rail box" id="rail" aria-label="Bereiche">
-    <button type="button" class="an" data-d="karte"><span>🗺</span>Karte</button>
-    <button type="button" data-d="zuege"><span>🚆</span>Züge</button>
-    <button type="button" data-d="analysen"><span>📊</span>Analysen</button>
-    <button type="button" data-d="meldungen"><span>⚠</span>Meldungen</button>
-    <button type="button" data-d="filter"><span>⚙</span>Filter</button>
-    <button type="button" class="nur-mobil" data-d="lage" style="flex-direction:column;align-items:center"><span>📈</span>Lage</button>
+    <button type="button" class="an" data-d="karte"><i data-icon="karte"></i>Karte</button>
+    <button type="button" data-d="zuege"><i data-icon="zug"></i>Züge</button>
+    <button type="button" data-d="analysen"><i data-icon="analysen"></i>Analysen</button>
+    <button type="button" data-d="meldungen"><i data-icon="meldung"></i>Meldungen</button>
+    <button type="button" data-d="filter"><i data-icon="filter"></i>Filter</button>
+    <button type="button" class="nur-mobil" data-d="lage" style="flex-direction:column;align-items:center"><i data-icon="lage"></i>Lage</button>
   </nav>
   <header class="kopf box">
     <div class="logo"><h1>Jeder Zug. <span>Jetzt.</span></h1><small>Die Bahn-Livekarte</small></div>
     <form class="suche" id="suche-form"><input type="search" id="suche" placeholder="Ort, Linie oder Zugnummer …" aria-label="Ort, Linie oder Zugnummer suchen" /><button type="submit">Suchen</button></form>
     <span class="klein" id="suche-hinweis"></span>
-    <button id="modus" type="button" aria-label="Zwischen hellem und dunklem Modus wechseln">Hell</button>
+    <button id="modus" type="button" class="icon-knopf" aria-label="Hellen Modus einschalten" title="Hellen Modus einschalten"><i data-icon="sonne"></i></button>
   </header>
 
   <main class="box karte" id="p-karte">
@@ -40,7 +41,7 @@
     <arcgis-search id="ortssuche" reference-element="karte" style="display:none"></arcgis-search>
     <div class="modi"><button type="button" class="an">● Live</button><button type="button" disabled title="folgt: keine Prognose im Layer">Prognose · folgt</button></div>
     <select id="f-zuege" class="alle" aria-label="Welche Züge anzeigen"><option value="">Alle Züge</option><option value="v">Nur verspätete</option><option value="s">Nur stark verspätete</option><option value="p">Nur pünktliche</option></select>
-    <div class="zoom" style="left:14px;top:64px"><button type="button" id="zin" aria-label="Hineinzoomen">+</button><button type="button" id="zout" aria-label="Herauszoomen">−</button><button type="button" id="zzug" aria-label="Auf Züge zoomen" title="Auf Züge zoomen">➤</button></div>
+    <div class="zoom" style="left:14px;top:64px"><button type="button" id="zin" aria-label="Hineinzoomen"><i data-icon="plus"></i></button><button type="button" id="zout" aria-label="Herauszoomen"><i data-icon="minus"></i></button><button type="button" id="zzug" aria-label="Auf Züge zoomen" title="Auf Züge zoomen"><i data-icon="ziel"></i></button></div>
     <div class="box drawer" id="drawer" hidden><h2 id="drawer-t"></h2><div id="drawer-i"></div></div>
   </main>
 

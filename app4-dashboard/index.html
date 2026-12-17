@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Jeder Zug. Jetzt. – Dashboard</title>
   <script src="config.js"></script>
+  <script src="icons.js"></script>
   <link rel="stylesheet" href="gemeinsam.css" />
   <link rel="stylesheet" href="app.css" />
   <script type="module" src="https://js.arcgis.com/5.2/"></script>
@@ -19,7 +20,7 @@
   <header class="kopf">
     <div class="logo"><h1>Jeder Zug. <span>Jetzt.</span></h1><small>Alle Personenzüge im Layer auf einen Blick</small></div>
     <div id="status" role="status" style="position:static;transform:none;margin:0 auto"></div>
-    <button id="modus" type="button" aria-label="Zwischen hellem und dunklem Modus wechseln">Hell</button>
+    <button id="modus" type="button" class="icon-knopf" aria-label="Hellen Modus einschalten" title="Hellen Modus einschalten"><i data-icon="sonne"></i></button>
   </header>
 
   <section class="kacheln">
