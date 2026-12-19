@@ -1,13 +1,15 @@
-// Netzkarte – Ablauf: Anmeldung (ArcGIS Online) prüfen → Live-Daten laden → Karte + Darstellungsmodus → Netzlinien nachladen → Assistent.
+﻿// Netzkarte – Ablauf: Anmeldung (ArcGIS Online) prüfen → Live-Daten laden → Karte + Darstellungsmodus → Netzlinien nachladen → Assistent.
 // Ohne Anmeldung nur das Anmelde-Tor, keine Daten. Texte aus Daten immer per textContent (nie innerHTML).
 import { cfg, S0, S1, findTrip, hatWert, hotspots, kpis, klasse, minText, worstLines, zahl } from "./tools.js";
 import { fmtStand, ladeLive } from "./daten.js";
 import { prepareAuthentication } from "./auth.js";
 import { baueAssistent, regelChat } from "./assistent.js";
-import { baueNetz, ladeNetzlinien } from "./netz_daten.js";
+import { baueNetz, ladeBetriebsstellen, ladeNetzGeometrie, ladeNetzlinien } from "./netz_daten.js";
+import { graphBauer } from "./netz_graph.js";
+import { Abbildung } from "./netz_abschnitte.js";
 import {
   basisInfo, flugZu, flugZuDeutschland, flugZuRecords, hineinZoomen, holeAnsicht, initKarte, modusListe, onZugKlick,
-  registriereModus, setzeBasisNetz, setzeBottom, setzeExtra, setzeFokus, setzeModus, verfuegbareExtras, zeichne,
+  onMeldung, registriereModus, setzeAbbildung, setzeBasisNetz, setzeBottom, setzeExtra, setzeFokus, setzeModus, verfuegbareExtras, zeichne,
 } from "./karte_netz.js";
 import * as neon from "./modus_neon.js";
 import * as dichte from "./modus_dichte.js";
@@ -114,7 +116,7 @@ function baueModi() {
   }
 }
 async function wechsle(id) {
-  modusId = id;
+  modusId = id; { const el = $("modusStatus"); if (el) el.textContent = ""; }
   for (const b of $("modiBtns").children) b.setAttribute("aria-pressed", String(b.dataset.id === id));
   const info = modusListe().find((m) => m.id === id); $("modusHinweis").textContent = info?.hinweis || "";
   try { await setzeModus(id); } catch (e) { console.error("[modus]", id, e); toast("Darstellung „" + (info?.name || id) + "“ konnte nicht aktiviert werden: " + (e?.message || "Fehler")); }
@@ -122,13 +124,31 @@ async function wechsle(id) {
 }
 
 // ---------- Netzlinien ----------
-/** Test ohne Anmeldung (cfg.netzTest): kleine synthetische Liniensätze aus den Records, ausdrücklich als TESTDATEN. */
+/**
+ * Test ohne Anmeldung (cfg.netzTest): SYNTHETISCHES Netz aus den Records, ausdrücklich „TESTDATEN“, keine Gleise.
+ * Je Abschnitt eine gekrümmte Linie zwischen den geschätzten Halten (damit Abschnitte, die dem Netz folgen, von geraden Linien unterscheidbar sind);
+ * Betriebsstellen = Halte mit ~200 m Versatz, 10 % fehlen absichtlich (Rückfall-Test), 20 % mit abweichender Schreibweise.
+ */
 async function testNetz() {
   const [FeatureLayer, G] = await $arcgis.import(["@arcgis/core/layers/FeatureLayer.js", "@arcgis/core/Graphic.js"]);
   const net = baueNetz(store.records);
-  const source = net.abschnitte.map((a, i) => ({ geometry: { type: "polyline", paths: [[[a.a.lon, a.a.lat], [a.b.lon, a.b.lat]]], spatialReference: { wkid: 4326 } }, attributes: { OBJECTID: i + 1 } }));
-  const layer = new FeatureLayer({ source: source.map((s) => new G(s)), objectIdField: "OBJECTID", fields: [{ name: "OBJECTID", type: "oid" }], geometryType: "polyline", spatialReference: { wkid: 4326 }, title: "TESTDATEN Netz" });
-  return { layer, quelle: "testdaten", diag: { hinweis: "synthetisch aus Records, keine Gleisgeometrie" } };
+  const hash = (s) => { let x = 0; for (const c of s) x = (x * 31 + c.charCodeAt(0)) >>> 0; return x; };
+  const source = net.abschnitte.map((a, i) => {
+    const dx = a.b.lon - a.a.lon, dy = a.b.lat - a.a.lat, vz = hash(a.key) % 2 ? 1 : -1, amp = 0.14 * vz;
+    const pts = [[a.a.lon, a.a.lat]];
+    for (const t of [0.2, 0.4, 0.6, 0.8]) { const o = amp * Math.sin(Math.PI * t); pts.push([a.a.lon + dx * t - dy * o, a.a.lat + dy * t + dx * o]); }
+    pts.push([a.b.lon, a.b.lat]);
+    return new G({ geometry: { type: "polyline", paths: [pts], spatialReference: { wkid: 4326 } }, attributes: { OBJECTID: i + 1 } });
+  });
+  const layer = new FeatureLayer({ source, objectIdField: "OBJECTID", fields: [{ name: "OBJECTID", type: "oid" }], geometryType: "polyline", spatialReference: { wkid: 4326 }, title: "TESTDATEN Streckennetz" });
+  const bst = [];
+  for (const h of net.halte) {
+    const r = hash(h.name) % 10; if (r === 0) continue;
+    const name = r < 3 ? h.name.replace(/ Hbf$/, "") + " (Test)" : h.name;
+    bst.push(new G({ geometry: { type: "point", x: h.lon + 0.002, y: h.lat + 0.001, spatialReference: { wkid: 4326 } }, attributes: { OBJECTID: bst.length + 1, NAME: name } }));
+  }
+  const knoten = new FeatureLayer({ source: bst, objectIdField: "OBJECTID", fields: [{ name: "OBJECTID", type: "oid" }, { name: "NAME", type: "string" }], geometryType: "point", spatialReference: { wkid: 4326 }, title: "TESTDATEN Betriebsstellen" });
+  return { layer, knoten, extras: {}, quelle: "testdaten", diag: { hinweis: "synthetisch aus Records, keine Gleisgeometrie" } };
 }
 function diagText(d) {
   const L = d?.layer; if (!L) return "";
@@ -163,6 +183,36 @@ async function ladeNetz() {
   baueExtras();
   if (!res.layer) toast("Netzlinien konnten nicht geladen werden – Rückfall auf abgeleitete Verbindungen.", 7000);
   await wechsle(modusId); // Modus mit den (neuen) Basislinien neu aufbauen
+  baueNetzGraph(res); // im Hintergrund, Modus „Abschnitts-Netz“ nutzt bis dahin den Rückfall
+}
+
+// ---------- Netzgraph im Hintergrund (für Modus „Abschnitts-Netz“) ----------
+const statusText = (t) => { const el = $("modusStatus"); if (el) el.textContent = modusId === "abschnitt" ? t : ""; };
+async function baueNetzGraph(res) {
+  if (!res.layer) { setzeAbbildung({ status: "aus" }); return; }
+  const diag = { quelle: res.quelle };
+  try {
+    setzeAbbildung({ status: "laedt", text: "Streckennetz wird geladen …" }); statusText("Streckennetz wird geladen … bis dahin gerade Verbindungen (gestrichelt).");
+    const fort = (t) => statusText(`${t} … bis dahin gerade Verbindungen (gestrichelt).`);
+    const t0 = performance.now();
+    const geo = await ladeNetzGeometrie(res.layer, fort); diag.geometrie = { ...geo.zahl, ms: geo.dauerMs };
+    if (!geo.polylinien.length) throw new Error("Streckennetz liefert keine Linien");
+    const b = graphBauer();
+    for (let i = 0; i < geo.polylinien.length; i += 1500) { b.fuegeHinzu(geo.polylinien.slice(i, i + 1500)); fort(`Netzgraph ${Math.min(i + 1500, geo.polylinien.length)} von ${geo.polylinien.length} Linien`); await new Promise((r) => setTimeout(r, 0)); }
+    const g = b.fertig(); diag.graph = g.zahl;
+    let bst = [];
+    if (res.knoten) {
+      try { const r = await ladeBetriebsstellen(res.knoten, fort); bst = r.liste; diag.betriebsstellen = { ...r.zahl, felder: r.felder, ms: r.dauerMs, hinweis: r.hinweis }; }
+      catch (e) { diag.betriebsstellen = { fehler: String(e?.message || e) }; console.warn("[netz] Betriebsstellen", e); }
+    }
+    diag.gesamtMs = Math.round(performance.now() - t0);
+    console.info("[netz] Graph bereit", JSON.stringify(diag)); window.__netzDiag = diag;
+    setzeAbbildung({ status: "bereit", abbildung: new Abbildung(g, bst), text: "" });
+    $("netzHinweis").textContent += ` Graph: ${g.zahl.knoten} Knoten, ${g.zahl.segmente} Kanten, ${bst.length} Betriebsstellen (${diag.gesamtMs} ms).`;
+  } catch (e) {
+    console.warn("[netz] Graph", e); diag.fehler = String(e?.message || e); window.__netzDiag = diag;
+    setzeAbbildung({ status: "fehler", text: "Streckennetz nicht ladbar (" + (e?.message || "Fehler") + ")" });
+  }
 }
 
 // ---------- Start ----------
@@ -179,6 +229,7 @@ async function boot() {
   $("kiClose").addEventListener("click", () => { document.body.classList.remove("ki-open"); $("kiFab").setAttribute("aria-expanded", "false"); });
   $("loginBtn").addEventListener("click", () => { auth?.signOut(); location.reload(); });
   for (const m of [neon, dichte, abschnitt, hex, bewegung]) registriereModus(m);
+  onMeldung(statusText);
   baueModi();
   if (!modusListe().some((m) => m.id === modusId)) modusId = "neon";
 
@@ -240,3 +291,6 @@ async function boot() {
   }, cfg.refreshS * 1000);
 }
 boot().catch((e) => { console.error(e); zeigeTor("Fehler beim Start: " + (e?.message || e)); });
+
+
+

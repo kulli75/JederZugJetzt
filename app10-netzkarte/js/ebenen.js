@@ -1,4 +1,4 @@
-// Gemeinsame Bausteine der Darstellungsmodi: clientseitige FeatureLayer (source), Aktualisierung per applyEdits,
+﻿// Gemeinsame Bausteine der Darstellungsmodi: clientseitige FeatureLayer (source), Aktualisierung per applyEdits,
 // Symbole und Renderer. Belegt in der Esri-Doku (Maps SDK JS 5.2): FeatureLayer.source + applyEdits, featureReduction
 // (cluster/binning, maxScale, fields, renderer), effect "bloom(strength, radius, threshold)", Rotation als Visual Variable
 // (rotationType "geographic"), SimpleMarkerSymbol style "path", HeatmapRenderer (field, radius, colorStops, maxDensity).
@@ -52,7 +52,7 @@ export class Sync {
   erzeuge(items) {
     const source = items.map((it) => { const oid = this.next++; this.ids.set(it.key, oid); return this._grafik(it, oid); });
     this.layer = new this.M.FeatureLayer({
-      source, objectIdField: "oid", geometryType: this.geometryType, fields: this.felder, outFields: ["*"], popupEnabled: false, legendEnabled: false, ...this.layerProps,
+      source, objectIdField: "oid", geometryType: this.geometryType, fields: this.felder, outFields: ["*"], popupEnabled: false, legendEnabled: false, spatialReference: { wkid: 4326 }, ...this.layerProps,
     });
     return this.layer;
   }
@@ -119,7 +119,7 @@ export const NUR_ZUEGE_MIT_WERT = "fok = 1 AND farbe <> 'unsicher'";
 // ---------- Verbindungen und geschätzte Halte (aus netz_daten.js) ----------
 export const FELDER_ABSCHNITT = [
   { name: "oid", type: "oid" }, { name: "von", type: "string" }, { name: "nach", type: "string" }, { name: "n", type: "integer" },
-  { name: "avg_min", type: "double" }, { name: "farbe", type: "string" },
+  { name: "avg_min", type: "double" }, { name: "farbe", type: "string" }, { name: "modus", type: "string" },
 ];
 export const FELDER_HALT = [
   { name: "oid", type: "oid" }, { name: "name", type: "string" }, { name: "n", type: "integer" }, { name: "avg_min", type: "double" },
@@ -127,7 +127,7 @@ export const FELDER_HALT = [
 ];
 export const abschnittItems = (netz) => netz.abschnitte.map((a) => ({
   key: a.key, geometry: { type: "polyline", paths: [[[a.a.lon, a.a.lat], [a.b.lon, a.b.lat]]], spatialReference: { wkid: 4326 } },
-  attributes: { von: a.von, nach: a.nach, n: a.n, avg_min: a.avgMin, farbe: a.farbe },
+  attributes: { von: a.von, nach: a.nach, n: a.n, avg_min: a.avgMin, farbe: a.farbe, modus: "gerade" },
 }));
 export const halteItems = (netz) => netz.halte.map((h) => ({
   key: h.key, geometry: { type: "point", x: h.lon, y: h.lat, spatialReference: { wkid: 4326 } },
@@ -151,6 +151,14 @@ export function abschnittRenderer() {
     visualVariables: [{ type: "size", field: "n", stops: [{ value: 1, size: 1 }, { value: 4, size: 2.2 }, { value: 12, size: 4 }] }],
   };
 }
+/** Rückfall-Abschnitte ohne Netzpfad: gestrichelt, damit sie nicht wie Gleise wirken. */
+export function abschnittRendererGerade() {
+  const l = (k, w, a) => ({ type: "simple-line", color: rgba(k, a), width: w, style: "dash", cap: "butt" });
+  return {
+    type: "unique-value", field: "farbe", defaultSymbol: l("unsicher", 1, 0.4),
+    uniqueValueInfos: [{ value: "ok", symbol: l("ok", 1.1, 0.5) }, { value: "leicht", symbol: l("leicht", 1.4, 0.8) }, { value: "stark", symbol: l("stark", 1.8, 0.9) }, { value: "unsicher", symbol: l("unsicher", 1, 0.35) }],
+  };
+}
 /** Geschätzte Halte als Knoten: Größe nach Zahl angrenzender Züge, Farbe nach Ø Verspätung. */
 export function haltRenderer(nurAuffaellig = false) {
   const p = (k, a) => ({ type: "simple-marker", style: "circle", size: 6, color: rgba(k, a), outline: { color: [255, 255, 255, 0.5], width: 0.5 } });
@@ -164,3 +172,4 @@ export const haltLabels = () => ([
   { where: "rang <= 14", labelExpressionInfo: { expression: "$feature.name" }, labelPlacement: "above-right", symbol: { type: "text", color: "#FFFFFF", font: { size: 11, weight: "bold" }, haloColor: [16, 25, 43, 0.9], haloSize: 1.5 } },
   { where: "rang <= 250", minScale: 3_000_000, labelExpressionInfo: { expression: "$feature.name" }, labelPlacement: "above-right", symbol: { type: "text", color: "#DDE6F5", font: { size: 10 }, haloColor: [16, 25, 43, 0.9], haloSize: 1.2 } },
 ]);
+

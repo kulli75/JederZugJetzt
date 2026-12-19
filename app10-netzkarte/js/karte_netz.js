@@ -11,12 +11,19 @@ let view, M = null, aktivId = null, aktiv = null, records = [], fokus = { typ: "
 let basis = { layer: null, quelle: null, diag: null }, netzCache = { ref: null, netz: null };
 
 /** Kontext, den jeder Modus erhält. */
+let abbZustand = { status: "aus", abbildung: null, text: "" }, meldungCb = null;
+export function setzeAbbildung(z) { abbZustand = { status: "aus", abbildung: null, text: "", ...z }; zeichne(records, fokus); }
+export const onMeldung = (cb) => { meldungCb = cb; };
 const ctx = {
   get view() { return view; }, get map() { return view.map; }, get M() { return M; },
   get basis() { return basis; },
   /** Verbindungen und geschätzte Halte aus den Records (Rückfall und Abschnittsfärbung). */
   netz(recs) { if (netzCache.ref !== recs) netzCache = { ref: recs, netz: baueNetz(recs) }; return netzCache.netz; },
   /** Echte Netzlinien (DB_Netz) als gestylte Ebene oder null, wenn sie nicht geladen werden konnten. */
+  /** Zustand der Netz-Abbildung: { status: "aus"|"laedt"|"bereit"|"fehler", abbildung: Abbildung|null, text } (Hintergrundaufbau durch main.js). */
+  get abb() { return abbZustand; },
+  /** Statusmeldung eines Modus (Anzeige im Panel). */
+  meldung(t) { meldungCb?.(t); },
   /** Echte Betriebsstellen (Web Map) als leuchtende Knoten oder null. */
   knotenEbene() { return basis.knoten || null; },
   basisEbene(deckkraft = 1) { if (!basis.layer) return null; basis.layer.opacity = deckkraft; return basis.layer; },

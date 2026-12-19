@@ -1,4 +1,4 @@
-// Netzlinien: (1) echte Linien aus DB_Netz (Feature Service bzw. Portal-Item), nur nach Anmeldung; (2) RÜCKFALL: abgeleitetes Netz aus den Zugpositionen (keine Gleisgeometrie).
+﻿// Netzlinien: (1) echte Linien aus DB_Netz (Feature Service bzw. Portal-Item), nur nach Anmeldung; (2) RÜCKFALL: abgeleitetes Netz aus den Zugpositionen (keine Gleisgeometrie).
 // Abgeleitetes Netz aus den Zugpositionen (RÜCKFALL, keine Gleisgeometrie).
 // Im Zug-Layer gibt es keine Koordinaten der Halte. Darum werden die Halte GESCHÄTZT:
 //   Haltposition = Schwerpunkt der Positionen aller Züge, die diesen Halt als letzten oder nächsten Halt führen
@@ -25,7 +25,7 @@ export function inFokus(r, f) {
   return true;
 }
 
-const farbeAusAvg = (min) => (min == null ? "unsicher" : min * 60 < S0 ? "ok" : min * 60 < S1 ? "leicht" : "stark");
+export const farbeAusAvg = (min) => (min == null ? "unsicher" : min * 60 < S0 ? "ok" : min * 60 < S1 ? "leicht" : "stark");
 
 /**
  * @returns {{ halte: Array, abschnitte: Array }}
@@ -110,7 +110,8 @@ export async function ladeNetzlinien() {
       if (!l) { bericht[k] = null; continue; }
       try { await l.load(); } catch (e) { bericht[k] = { titel: l.title, fehler: String(e?.message || e) }; roh[k] = null; continue; }
       let anzahl = null; try { anzahl = await l.queryFeatureCount(); } catch (e) { anzahl = "Abfrage fehlgeschlagen: " + (e?.message || e); }
-      bericht[k] = { titel: l.title, geometryType: l.geometryType, anzahl, felder: l.fields.map((f) => `${f.name}:${f.type}`), minScale: l.minScale, maxScale: l.maxScale };
+      bericht[k] = { titel: l.title, geometryType: l.geometryType, anzahl, felder: l.fields.map((f) => `${f.name}:${f.type}`), minScale: l.minScale, maxScale: l.maxScale,
+        namensfeldKandidaten: l.fields.filter((f) => f.type === "string" && NAMENSFELD.test(f.name)).map((f) => f.name) };
     }
     diag.layer = bericht;
     console.info("[netz] Web Map Diagnose", JSON.stringify(diag.layer));
@@ -152,4 +153,53 @@ export async function ladeNetzlinien() {
   return { layer: null, quelle: null, diag };
 }
 
+// ---------- Geometrien für den Netzgraphen ----------
+const NAMENSFELD = /name|bezeichn|bst|ril|ds100|kuerzel|kürzel|abk|betriebsstelle/i; // nur Kandidaten; welches Feld taugt, entscheidet der Trefferabgleich (Abbildung.waehleNamensfeld)
+const SEITE = 1000, MAX_SEITEN = 400;
+
+/** Fragt alle Features seitenweise ab (start/num). Nichts wird angenommen: bricht bei fehlendem Fortschritt ab. */
+async function seitenweise(layer, basis, onFortschritt, ziel) {
+  const alle = []; let start = 0, gesamt = null;
+  try { gesamt = await layer.queryFeatureCount(); } catch { /* Zahl nur für die Fortschrittsanzeige */ }
+  for (let s = 0; s < MAX_SEITEN; s++) {
+    const res = await layer.queryFeatures({ where: "1=1", orderByFields: layer.objectIdField ? [`${layer.objectIdField} ASC`] : undefined, returnGeometry: true, outSpatialReference: { wkid: 4326 }, start, num: SEITE, ...basis });
+    const n = res.features.length; if (!n) break;
+    alle.push(...res.features); start += n;
+    onFortschritt?.(`${ziel}: ${alle.length}${gesamt ? " von " + gesamt : ""}`);
+    if (!res.exceededTransferLimit && n < SEITE) break;
+  }
+  return { features: alle, gesamt };
+}
+
+/**
+ * Polylinien des Layers „Streckennetz“ (WGS84) für den Graphen. maxAllowableOffset (in Einheiten von outSR = Grad) generalisiert serverseitig.
+ * @returns {{polylinien: Array<Array<[number,number]>>, zahl:{features:number,pfade:number,stuetzpunkte:number,gesamt:number|null}, dauerMs:number}}
+ */
+export async function ladeNetzGeometrie(layer, onFortschritt, { offsetGrad = 0.0003 } = {}) {
+  const t0 = performance.now();
+  const { features, gesamt } = await seitenweise(layer, { outFields: [], maxAllowableOffset: offsetGrad }, onFortschritt, "Streckennetz");
+  const polylinien = []; let punkte = 0;
+  for (const f of features) for (const p of f.geometry?.paths || []) { if (p.length > 1) { polylinien.push(p.map((c) => [c[0], c[1]])); punkte += p.length; } }
+  return { polylinien, zahl: { features: features.length, pfade: polylinien.length, stuetzpunkte: punkte, gesamt }, dauerMs: Math.round(performance.now() - t0) };
+}
+
+/**
+ * Betriebsstellen (Punkte) mit ihren Textattributen als Namenskandidaten. Es wird kein Feld angenommen: alle Textfelder, deren Name
+ * nach Namen/Kennung klingt, werden mitgenommen; die Wahl trifft Abbildung per Trefferquote gegen die Halte.
+ */
+export async function ladeBetriebsstellen(layer, onFortschritt) {
+  const t0 = performance.now();
+  if (layer.geometryType !== "point") return { liste: [], felder: [], zahl: { features: 0 }, dauerMs: 0, hinweis: `Geometrietyp ${layer.geometryType}, nicht Punkt` };
+  const felder = (layer.fields || []).filter((f) => f.type === "string" && NAMENSFELD.test(f.name)).map((f) => f.name).slice(0, 8);
+  const { features } = await seitenweise(layer, { outFields: felder.length ? felder : ["*"] }, onFortschritt, "Betriebsstellen");
+  const liste = [];
+  for (const f of features) {
+    const g = f.geometry; if (!g || g.x == null || g.y == null) continue;
+    const namen = {}; for (const k of felder) { const v = f.attributes?.[k]; if (v != null && String(v).trim()) namen[k] = String(v); }
+    liste.push({ lon: g.longitude ?? g.x, lat: g.latitude ?? g.y, namen });
+  }
+  return { liste, felder, zahl: { features: features.length, mitPosition: liste.length }, dauerMs: Math.round(performance.now() - t0) };
+}
+
 export { klasse };
+
