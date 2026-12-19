@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="de" class="calcite-mode-dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#10192B" />
+  <title>Jeder Zug. Jetzt. – Suche</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="suche.css" />
+  <script src="config.js"></script>
+  <script type="module" src="https://js.arcgis.com/5.2/"></script>
+  <script type="module" src="js/main.js"></script>
+</head>
+<body data-tab="res" data-snap="half">
+  <header class="top">
+    <div class="logo mono">JEDER ZUG<span>.</span> JETZT<span>.</span> <small>SUCHE</small></div>
+    <div class="top-r">
+      <span id="zaehler" class="pill" hidden><b id="zaehlerN">–</b><span id="zaehlerT"> Züge</span></span>
+      <span id="modusPill" class="pill live" hidden><i></i><b>LIVE</b></span>
+      <button id="loginBtn" class="btn" type="button" hidden>Abmelden</button>
+    </div>
+  </header>
+
+  <div class="app">
+    <div class="side">
+      <!-- Suchleiste + Chips (Mobil: fest oben über der Karte) -->
+      <div class="searchwrap">
+        <form id="suchForm" class="searchbar" role="search" autocomplete="off">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l5 5" /></svg>
+          <input id="suchIn" type="search" enterkeyhint="search" autocapitalize="off" spellcheck="false" placeholder="RE6a &gt;10 · nach Köln · Hamburg → Bremen" aria-label="Suche nach Zugnummer, Linie, Ziel, Halt oder Abschnitt" aria-controls="sugg" />
+          <button type="submit" class="go">Suchen</button>
+        </form>
+        <ul id="sugg" class="sugg" role="listbox" hidden></ul>
+        <div class="chips" id="chips" aria-live="polite"></div>
+        <button id="chipsLeer" class="linkbtn" type="button" hidden>Alle Filter löschen</button>
+      </div>
+
+      <section class="sheet" id="sheet" aria-label="Ergebnisse und Filter">
+        <div id="handle" class="handle" aria-hidden="true"><i></i></div>
+        <nav class="tabs" role="tablist" aria-label="Bereiche">
+          <button role="tab" data-t="res" aria-selected="true" type="button">Ergebnisse</button>
+          <button role="tab" data-t="filter" aria-selected="false" type="button">Filter</button>
+          <button role="tab" data-t="ki" aria-selected="false" type="button">KI ✦</button>
+        </nav>
+
+        <div class="panels">
+          <!-- Ergebnisse -->
+          <div class="panel" id="p-res" data-p="res">
+            <div class="resbar">
+              <p class="resinfo" id="resInfo"></p>
+              <label class="sortl"><span class="sr">Sortieren nach</span>
+                <select id="sortKey"><option value="delay">Verspätung</option><option value="linie">Linie</option><option value="ziel">Ziel</option><option value="halt">Nächster Halt</option><option value="id">Fahrt-ID</option></select></label>
+              <button id="sortDir" class="mini" type="button" aria-label="Sortierrichtung" title="Sortierrichtung">↓</button>
+            </div>
+            <ol class="liste" id="liste"></ol>
+            <button id="mehr" class="linkbtn" type="button" hidden>Mehr anzeigen</button>
+            <div class="aktionen">
+              <button id="btnZoom" class="btn sek" type="button">Auf Treffer zoomen</button>
+              <button id="btnCsv" class="btn sek" type="button">CSV</button>
+              <button id="btnLink" class="btn sek" type="button">Link kopieren</button>
+              <button id="btnSpeichern" class="btn sek" type="button">Suche speichern</button>
+            </div>
+            <p class="fuss mono" id="resFuss"></p>
+          </div>
+
+          <!-- Filter -->
+          <div class="panel" id="p-filter" data-p="filter" hidden>
+            <fieldset class="grp"><legend class="mono">Verspätung (Minuten)</legend>
+              <div class="zeile">
+                <label>ab <input id="dmin" type="number" inputmode="decimal" step="0.5" placeholder="–" /></label>
+                <label>bis <input id="dmax" type="number" inputmode="decimal" step="0.5" placeholder="–" /></label>
+              </div>
+              <div class="quick"><button type="button" class="tgl" data-min="3">ab 3</button><button type="button" class="tgl" data-min="6">ab 6 (stark)</button><button type="button" class="tgl" data-min="15">ab 15</button><button type="button" class="tgl" data-min="">zurücksetzen</button></div>
+              <p class="hint">Züge ohne belastbaren Verspätungswert (nur Fahrplan) fallen heraus, sobald hier etwas gesetzt ist.</p>
+            </fieldset>
+
+            <fieldset class="grp"><legend class="mono">Status · Qualität · Zugart</legend>
+              <div class="quick" id="statusBox" aria-label="Status"></div>
+              <div class="quick" id="qualiBox" aria-label="Qualität"><button type="button" class="tgl" data-q="A" title="aktuelle Prognose">Qualität A</button><button type="button" class="tgl" data-q="B" title="ältere Prognose">B</button><button type="button" class="tgl" data-q="C" title="nur Sollfahrplan">C (nur Fahrplan)</button></div>
+              <div class="quick" id="artBox" aria-label="Zugart"><button type="button" class="tgl" data-a="fern">Fernverkehr</button><button type="button" class="tgl" data-a="regional">Regional</button><button type="button" class="tgl" data-a="sbahn">S-Bahn</button><button type="button" class="tgl" data-a="sonstige">Sonstige</button></div>
+              <p class="hint">Zugart ist aus dem Liniennamen abgeleitet (Vorschlag), kein Feld im Layer.</p>
+            </fieldset>
+
+            <fieldset class="grp"><legend class="mono">Datenstand des Zuges</legend>
+              <select id="frisch" aria-label="Frische"><option value="">egal</option><option value="aktuell">aktuell (jünger als 15 min)</option><option value="veraltet">veraltet (älter als 15 min)</option></select>
+            </fieldset>
+
+            <fieldset class="grp"><legend class="mono">Abfahrtszeit</legend>
+              <div class="zeile"><label>von <input id="abfVon" type="time" /></label><label>bis <input id="abfBis" type="time" /></label></div>
+              <p class="hint" id="abfHinweis"></p>
+            </fieldset>
+
+            <fieldset class="grp"><legend class="mono">Region</legend>
+              <arcgis-search id="ortSuche" reference-element="karte" hide-sources-menu auto-navigate-disabled placeholder="Ort, Stadt oder Adresse"></arcgis-search>
+              <div class="zeile wrap">
+                <button id="regAusschnitt" class="btn sek" type="button">Sichtbarer Ausschnitt</button>
+                <label class="kreis"><span class="sr">Radius</span><select id="kreisKm"><option>10</option><option>25</option><option selected>50</option><option>100</option><option>200</option></select> km</label>
+                <button id="regKreis" class="btn sek" type="button">Kreis um Punkt auf Karte</button>
+                <button id="regLoeschen" class="linkbtn" type="button">Region löschen</button>
+              </div>
+              <p class="hint" id="regHinweis">Ortssuche nutzt den Geocoding-Dienst der Organisation (Credits). Eine Auswahl setzt das Rechteck des Ergebnisses als Region.</p>
+            </fieldset>
+
+            <fieldset class="grp"><legend class="mono">Gespeicherte Suchen</legend>
+              <ul class="saved" id="saved"></ul>
+              <p class="hint">Liegen nur in diesem Browser (localStorage). Der Link („Link kopieren“) enthält den Filter im Hash.</p>
+            </fieldset>
+
+            <details class="syntax"><summary class="mono">Suchsyntax</summary>
+              <ul>
+                <li><code>RE6a</code> Linie · <code>12345</code> Fahrt-ID beginnt mit · <code>Frankfurt</code> Freitext in Linie, Ziel, Halten</li>
+                <li><code>&gt;10</code> · <code>&lt;5</code> · <code>10-20</code> Verspätung in Minuten</li>
+                <li><code>nach Köln</code> Ziel · <code>von Bremen</code> letzter Halt · <code>halt:Hannover</code></li>
+                <li><code>Hamburg → Bremen</code> Abschnitt (letzter → nächster Halt)</li>
+                <li><code>status:fährt</code> · <code>q:A</code> · <code>art:sbahn</code> · <code>alt</code> / <code>aktuell</code></li>
+                <li><code>ab 14:30 bis 15:00</code> Abfahrt (nur wenn der Layer ein Abfahrtsfeld hat)</li>
+              </ul>
+            </details>
+          </div>
+
+          <!-- KI -->
+          <div class="panel" id="p-ki" data-p="ki" hidden>
+            <div class="ki" id="kiHost"><p class="mono" style="padding:16px">Assistent lädt …</p></div>
+            <p class="hint mono" id="kiHinweis"></p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <main class="mapcol">
+      <arcgis-map id="karte" aria-label="Karte der Züge (berechnete Positionen)"></arcgis-map>
+      <div class="maplegend mono"><span><i class="c-ok"></i>pünktlich</span><span><i class="c-leicht"></i>leicht</span><span><i class="c-stark"></i>stark</span><span><i class="c-fp"></i>nur Fahrplan</span></div>
+      <button id="fangAbbruch" class="btn fang" type="button" hidden>Auf die Karte tippen, um den Mittelpunkt zu setzen · Abbrechen</button>
+    </main>
+  </div>
+
+  <aside id="zugKarte" class="zug" hidden aria-live="polite">
+    <button id="zugX" class="x" type="button" aria-label="Zugkarte schließen">✕</button>
+    <p class="mono k" id="zugKlasse"></p>
+    <h3 id="zugTitel"></h3>
+    <p class="delay" id="zugDelay"></p>
+    <dl>
+      <dt>Letzter Halt</dt><dd id="zugVon"></dd>
+      <dt>Nächster Halt</dt><dd id="zugNach"></dd>
+      <dt>Fahrt-ID</dt><dd id="zugId"></dd>
+      <dt>Qualität</dt><dd id="zugQ"></dd>
+      <dt id="zugAbfT">Abfahrt</dt><dd id="zugAbf"></dd>
+    </dl>
+    <p class="mono small" id="zugStand"></p>
+    <p class="mono small">Position berechnet, keine GPS-Messung.</p>
+  </aside>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <div id="gate" class="gate" role="dialog" aria-modal="true" aria-labelledby="gateT">
+    <div class="gate-card">
+      <p class="mono k">Anmeldung erforderlich</p>
+      <h2 id="gateT">Jeder Zug. Jetzt.</h2>
+      <p id="gateText" class="sub">Daten werden vorbereitet …</p>
+      <div id="gateBtns" class="gate-btns"></div>
+    </div>
+  </div>
+</body>
+</html>
