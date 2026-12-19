@@ -24,8 +24,12 @@ export const FELDER_ZUG = [
 ];
 
 /** Records → Items für Sync. farbe_anz = Anzeigeklasse (außerhalb des Fokus „gedimmt“). */
+/** Fokus = Filter: außerhalb des Fokus wird nichts gezeichnet (weder Kapsel noch Beschriftung noch Abschnitt). */
+export function fokusRecords(records, fokus) {
+  return !fokus || fokus.typ === "alle" ? records : records.filter((r) => inFokus(r, fokus));
+}
 export function zugItems(records, fokus) {
-  return records.map((r) => {
+  return fokusRecords(records, fokus).map((r) => {
     const k = klasse(r), fok = inFokus(r, fokus) ? 1 : 0;
     return {
       key: String(r.id),

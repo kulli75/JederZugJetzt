@@ -1,5 +1,5 @@
 ﻿// Modus 1 – Neon-Netz (Standard): leuchtende Netzlinien, Knoten (geschätzte Halte), Cluster (4 Mio. bis 1 Mio.), Kapseln in Fahrtrichtung (ab 1 Mio.).
-import { FELDER_ABSCHNITT, FELDER_HALT, BLOOM_NETZ, BLOOM_PUNKTE, NETZ_SYMBOL, abschnittItems, haltLabels, haltRenderer, halteItems, zugItems } from "./ebenen.js";
+import { FELDER_ABSCHNITT, FELDER_HALT, BLOOM_NETZ, BLOOM_PUNKTE, NETZ_SYMBOL, abschnittItems, haltLabels, haltRenderer, halteItems, zugItems, fokusRecords } from "./ebenen.js";
 import { Satz, clusterEbene, kapselEbene, startItems } from "./modus_hilfe.js";
 
 export const info = {
@@ -21,7 +21,7 @@ export async function aktiviere(view, records, ctx) {
   kapseln = kapselEbene(satz, items);
 }
 export function aktualisiere(records, fokus, ctx) {
-  const netz = ctx.netz(records), items = zugItems(records, fokus);
+  const netz = ctx.netz(fokusRecords(records, fokus)), items = zugItems(records, fokus); // Filter: Verbindungen/Halte nur der Fokus-Züge
   verb?.update(abschnittItems(netz)); halte?.update(halteItems(netz)); cluster?.update(items); kapseln?.update(items);
 }
 export function deaktiviere() { satz?.entferne(); satz = verb = halte = cluster = kapseln = null; }

@@ -1,7 +1,7 @@
 // Modus 5 – Bewegung: Züge gleiten zwischen zwei Datenständen von der alten zur neuen berechneten Position (reine Optik).
 // KEINE Echtzeit-Extrapolation: Es wird nichts vorausgerechnet, die Bewegung zeigt nur den Weg zwischen den zwei letzten Datenständen.
 // Dazu: kurze Spur (zurückgelegtes Stück) und Puls bei stark verspäteten Zügen. Umsetzung mit GraphicsLayern (je Frame nur Geometrie ändern).
-import { KAPSEL, rgba } from "./ebenen.js";
+import { KAPSEL, rgba, fokusRecords } from "./ebenen.js";
 import { hatWert, klasse, cfg } from "./tools.js";
 import { inFokus } from "./netz_daten.js";
 import { Satz } from "./modus_hilfe.js";
@@ -42,7 +42,7 @@ function setzeSymbol(e) { e.g.symbol = sym(e.k, zoomNah, e.bearing, !e.fok); }
 export function aktualisiere(records, fokus) {
   if (!satz) return;
   const { Graphic } = ctxRef.M, jetzt = performance.now(), seen = new Set();
-  for (const r of records) {
+  for (const r of fokusRecords(records, fokus)) { // Filter: Züge außerhalb des Fokus werden entfernt (siehe Aufräumen unten)
     const id = String(r.id); seen.add(id);
     const k = klasse(r), fok = inFokus(r, fokus);
     let e = items.get(id);

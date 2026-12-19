@@ -5,7 +5,7 @@ import { cfg, S0, S1, findTrip, hotspots, kpis, minText, worstLines, zahl } from
 import { fmtStand, ladeLive } from "./daten.js";
 import { prepareAuthentication } from "./auth.js";
 import { baueAssistent, regelChat } from "./assistent.js";
-import { ebenenInfo, flugZuDeutschland, flugZuRecords, holeAnsicht, initKarte, onStufe, schliessePopup, setzeBottom, setzeFokus, zeigeZugPopup } from "./karte_webmap.js";
+import { ebenenInfo, flugZuDeutschland, flugZuRecords, holeAnsicht, initKarte, istVergleichskarte, kartenTitel, onStufe, schliessePopup, setzeBottom, setzeFokus, webMapIdAktiv, zeigeZugPopup } from "./karte_webmap.js";
 
 const $ = (id) => document.getElementById(id);
 const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -93,7 +93,7 @@ async function zeigeZug(r) {
 }
 
 // ---------- Karte ----------
-function stufeText(s) { $("stufe").textContent = `${s.name} · Maßstab 1:${s.scale.toLocaleString("de-DE")}`; $("kartenQuelle").textContent = `Maßstabsgrenzen (${(s.grenzen.heat / 1e6).toLocaleString("de-DE")} Mio. / ${(s.grenzen.kapsel / 1e6).toLocaleString("de-DE")} Mio.) aus: ${s.grenzen.quelle}.`; }
+function stufeText(s) { $("stufe").textContent = `${s.name} · Maßstab 1:${s.scale.toLocaleString("de-DE")}`; $("kartenQuelle").textContent = `Maßstabsgrenzen (${(s.grenzen.heat / 1e6).toLocaleString("de-DE")} Mio. / ${(s.grenzen.kapsel / 1e6).toLocaleString("de-DE")} Mio.) aus: ${s.grenzen.quelle}.` + (istVergleichskarte() ? ` OPTIK-TEST: Web Map ${kartenTitel() ? `„${kartenTitel()}“ ` : ""}(${webMapIdAktiv().slice(0, 8)}…) über ?webmap=, nicht die Standard-Karte.` : ""); }
 async function startKarte() {
   let letzter;
   for (let i = 1; i <= 3; i++) { // Karte lädt Calcite-/t9n-Dateien nach; einzelne CDN-Abrufe scheitern gelegentlich

@@ -2,7 +2,7 @@
 // Betriebsstellen), je Netzkante nach Ø Verspätung der nutzenden Züge gefärbt, Breite nach Zugzahl. Ohne Netzgraph (Test, Ladefehler, Ladezeit)
 // bleibt der bisherige Rückfall: gerade Verbindungen zwischen geschätzten Halten, GESTRICHELT und als „nicht auf dem Netz verortet“ benannt.
 // Der tatsächliche Fahrweg kann vom kürzesten Weg abweichen.
-import { FELDER_ABSCHNITT, FELDER_HALT, BLOOM_NETZ, BLOOM_PUNKTE, STUFE_ZUG, abschnittItems, abschnittRenderer, abschnittRendererGerade, haltLabels, haltRenderer, halteItems, zugItems } from "./ebenen.js";
+import { FELDER_ABSCHNITT, FELDER_HALT, BLOOM_NETZ, BLOOM_PUNKTE, STUFE_ZUG, abschnittItems, abschnittRenderer, abschnittRendererGerade, haltLabels, haltRenderer, halteItems, zugItems, fokusRecords } from "./ebenen.js";
 import { Satz, kapselEbene, startItems } from "./modus_hilfe.js";
 import { diagnoseText } from "./netz_abschnitte.js";
 
@@ -24,7 +24,7 @@ export async function aktiviere(view, records, ctx) {
 
 let letzteDiag = "";
 export function aktualisiere(records, fokus, ctx) {
-  const netz = ctx.netz(records), z = ctx.abb;
+  const netz = ctx.netz(fokusRecords(records, fokus)), z = ctx.abb; // Filter: nur Abschnitte der Fokus-Züge
   let netzItems = [], geradeItems = abschnittItems(netz), halteNetz = netz, text, diag = "";
   if (z.status === "bereit" && z.abbildung) {
     try {

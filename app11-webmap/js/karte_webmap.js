@@ -39,7 +39,17 @@ export function stufeBei(scale) {
   return { name: scale > g.heat ? "Heatmap (Überblick)" : scale > g.kapsel ? "Cluster" : "einzelne Züge (Kapseln)", scale: Math.round(scale), grenzen: g };
 }
 
-export async function initKarte(mapEl, webMapId = cfg.webMapId) {
+/** Web Map der Karte: Standard aus config.js; nur für Vergleiche überschreibt ?webmap=<32 Hex-Zeichen> sie (andere Werte werden ignoriert, nie als Adresse verwendet). */
+export function webMapIdAktiv() {
+  const p = new URLSearchParams(location.search).get("webmap");
+  if (p && /^[0-9a-f]{32}$/i.test(p)) return p.toLowerCase();
+  if (p) console.warn("[karte] ?webmap= ist keine gültige Item-Id (32 Hex-Zeichen) und wird ignoriert.");
+  return cfg.webMapId;
+}
+export const istVergleichskarte = () => webMapIdAktiv() !== cfg.webMapId;
+export const kartenTitel = () => view?.map?.title || "";
+
+export async function initKarte(mapEl, webMapId = webMapIdAktiv()) {
   const [reactiveUtils, Extent] = await $arcgis.import(["@arcgis/core/core/reactiveUtils.js", "@arcgis/core/geometry/Extent.js"]);
   M = { reactiveUtils, Extent };
   mapEl.itemId = webMapId; // erst nach der Anmeldung: die Web Map ist nicht öffentlich
