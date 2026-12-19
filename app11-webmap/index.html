@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#10192B" />
+  <title>Jeder Zug. Jetzt. – Netzkarte (Web Map)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="webmap.css" />
+  <script src="config.js"></script>
+  <script type="module" src="https://js.arcgis.com/5.2/"></script>
+  <script type="module" src="js/main.js"></script>
+</head>
+<body data-lage="zu">
+  <!-- Die Karte (Item-ID) wird erst nach der Anmeldung gesetzt: die Web Map ist nicht öffentlich. -->
+  <arcgis-map id="karte" aria-label="Netzkarte der Züge (berechnete Positionen), Darstellung aus der Web Map">
+    <arcgis-zoom slot="top-right"></arcgis-zoom>
+    <arcgis-expand slot="top-right" id="ebenenExp" expand-tooltip="Ebenen" collapse-tooltip="Ebenen schließen"><arcgis-layer-list class="calcite-mode-dark"></arcgis-layer-list></arcgis-expand>
+    <arcgis-scale-bar slot="bottom-left" unit="metric"></arcgis-scale-bar>
+  </arcgis-map>
+  <div class="vignette" aria-hidden="true"></div>
+
+  <header class="top">
+    <div class="logo mono">JEDER ZUG<span>.</span> JETZT<span>.</span> <small>NETZ · WEB MAP</small></div>
+    <div class="kpis" id="kpis" aria-live="polite">
+      <div class="kpi"><b id="kQuote">–</b><span>pünktlich</span></div>
+      <div class="kpi"><b id="kAvg">–</b><span>Ø Verspätung</span></div>
+      <div class="kpi hot"><b id="kStark">–</b><span>stark verspätet</span></div>
+      <div class="kpi"><b id="kN">–</b><span>Züge mit Wert</span></div>
+      <div class="kpi stand"><b id="kStand">–</b><span>Datenstand</span></div>
+    </div>
+    <div class="top-r">
+      <span id="modusPill" class="pill live" hidden><i></i><b>LIVE</b></span>
+      <button id="loginBtn" class="btn" type="button" hidden>Abmelden</button>
+    </div>
+  </header>
+
+  <button id="auswahl" class="chip-sel" type="button" hidden><span id="auswahlText"></span><b aria-hidden="true">✕</b><span class="sr">Auswahl zurücksetzen</span></button>
+
+  <section id="darst" class="modi glass" aria-label="Darstellung der Karte">
+    <p class="mono k">Darstellung</p>
+    <p class="stufe" id="stufe" aria-live="polite">Karte wird geladen …</p>
+    <p class="hinweis" id="stufeHinweis">Heatmap im Überblick, dann Cluster, dann einzelne Züge als Kapseln in Fahrtrichtung. Farben, Beschriftung und Popups kommen aus der Web Map (Arcade), nicht aus dem Code der App.</p>
+    <p class="hinweis netz" id="kartenQuelle"></p>
+  </section>
+
+  <aside id="legende" class="legende glass" aria-label="Legende">
+    <p class="mono k">Legende</p>
+    <ul>
+      <li><i class="c-ok"></i>pünktlich <small>&lt; <span id="lS0">3</span> min</small></li>
+      <li><i class="c-leicht"></i>verspätet <small><span id="lS0b">3</span>–<span id="lS1">6</span> min</small></li>
+      <li><i class="c-stark"></i>stark verspätet <small>ab <span id="lS1b">6</span> min</small></li>
+      <li><i class="c-fp"></i>nur Fahrplan <small>unsicher, nicht gezählt</small></li>
+    </ul>
+    <p class="small mono">Positionen berechnet, keine GPS-Messung. Kapsel = Fahrtrichtung. Die Schwellen stehen in der Web Map.</p>
+  </aside>
+
+  <aside id="lage" class="lage glass" aria-label="Lage">
+    <div class="seg" role="tablist"><button role="tab" id="tabHot" aria-selected="true" type="button">Hotspots</button><button role="tab" id="tabLin" aria-selected="false" type="button">Linien</button></div>
+    <ol class="list" id="liste"></ol>
+  </aside>
+  <button id="lageBtn" class="fab lage-fab" type="button" aria-expanded="false" aria-controls="lage">Lage ▲</button>
+
+  <button id="kiFab" class="fab" type="button" aria-expanded="false" aria-controls="kiCard">✦ Frag die Lage</button>
+  <section class="ki-card glass" id="kiCard" aria-label="Frag die Lage">
+    <h3 class="mono">Frag die Lage <small>Esri-KI-Assistent (Beta)</small><button id="kiClose" class="x" type="button" aria-label="KI-Karte schließen">✕</button></h3>
+    <div class="ki" id="kiHost"><p class="mono" style="padding:16px">Assistent lädt …</p></div>
+    <p class="hint mono" id="kiHinweis"></p>
+  </section>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <div id="gate" class="gate" role="dialog" aria-modal="true" aria-labelledby="gateT">
+    <div class="gate-card glass">
+      <p class="mono k">Anmeldung erforderlich</p>
+      <h2 id="gateT">Jeder Zug. Jetzt.</h2>
+      <p id="gateText" class="sub">Daten werden vorbereitet …</p>
+      <div id="gateBtns" class="gate-btns"></div>
+    </div>
+  </div>
+</body>
+</html>
