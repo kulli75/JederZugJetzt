@@ -104,10 +104,10 @@ class Heap {
 }
 
 /**
- * Kürzester Weg zwischen zwei Knoten. Wegbegrenzung: Länge ≤ faktor × Luftlinie (mindestens minM, damit kurze Abschnitte Umwege dürfen).
+ * Kürzester Weg zwischen zwei Knoten. Wegbegrenzung: Länge ≤ faktor × Luftlinie (Standard 2,2 ×, mindestens minM = 5 km, damit kurze Abschnitte Umwege dürfen).
  * @returns {{knoten:number[], segmente:number[], laengeM:number}|null}  null = kein Weg innerhalb der Grenze
  */
-export function kuerzesterWeg(g, a, b, { faktor = 1.6, minM = 3000 } = {}) {
+export function kuerzesterWeg(g, a, b, { faktor = 2.2, minM = 5000 } = {}) {
   if (a === b) return { knoten: [a], segmente: [], laengeM: 0 };
   const luft = distM(g.lon[a], g.lat[a], g.lon[b], g.lat[b]), limit = Math.max(luft * faktor, minM);
   const dist = new Map([[a, 0]]), vor = new Map(), heap = new Heap();
@@ -148,5 +148,61 @@ export function baueNamensIndex(eintraege, nameFn) {
   const m = new Map();
   for (const e of eintraege) { const k = normName(nameFn(e)); if (k) (m.get(k) || m.set(k, []).get(k)).push(e); }
   return m;
+}
+
+
+// ---------- Komponenten ----------
+/** Komponenten-ID je Knoten (Union-Find) und Zahl der Komponenten. Ergebnis wird am Graphen gemerkt (g.komp) und mit verbindeKomponenten erneuert. */
+export function berechneKomponenten(g) {
+  const n = g.lon.length, p = new Int32Array(n).map((_, i) => i);
+  const find = (x) => { while (p[x] !== x) { p[x] = p[p[x]]; x = p[x]; } return x; };
+  for (let u = 0; u < n; u++) for (const e of g.adj[u]) { const a = find(u), b = find(e.to); if (a !== b) p[a] = b; }
+  const id = new Int32Array(n), neu = new Map();
+  for (let i = 0; i < n; i++) { const r = find(i); if (!neu.has(r)) neu.set(r, neu.size); id[i] = neu.get(r); }
+  g.komp = { id, anzahl: neu.size };
+  return g.komp;
+}
+
+/**
+ * Verbindet Teilnetze: Knoten verschiedener Komponenten, die höchstens abstandM (Standard 50 m) auseinanderliegen, erhalten eine Kante
+ * (Lücken in den Netzdaten, z. B. an Blattstößen). Verändert den Graphen. @returns {{vorher:number, nachher:number, neueKanten:number}}
+ */
+export function verbindeKomponenten(g, abstandM = 50) {
+  const vor = berechneKomponenten(g).anzahl; let neu = 0;
+  const { dy, m } = g.index, id = g.komp.id, r = Math.max(1, Math.ceil(abstandM / ZELL_M));
+  const gesehen = new Set();
+  for (let i = 0; i < g.lon.length; i++) {
+    const cy = Math.floor(g.lat[i] / dy), cx = Math.floor((g.lon[i] * Math.cos(g.lat[i] * Math.PI / 180)) / dy);
+    for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) {
+      const lst = m.get(`${cx + a}|${cy + b}`); if (!lst) continue;
+      for (const j of lst) {
+        if (j <= i || id[j] === id[i]) continue;
+        const d = distM(g.lon[i], g.lat[i], g.lon[j], g.lat[j]); if (d > abstandM) continue;
+        const k = `${i}-${j}`; if (gesehen.has(k)) continue; gesehen.add(k);
+        const seg = g.segA.length; g.segA.push(i); g.segB.push(j); g.adj[i].push({ to: j, len: d, seg }); g.adj[j].push({ to: i, len: d, seg }); neu++;
+      }
+    }
+  }
+  const nach = berechneKomponenten(g).anzahl;
+  g.zahl.segmente = g.segA.length;
+  return { vorher: vor, nachher: nach, neueKanten: neu };
+}
+
+// ---------- Fuzzy-Namensvergleich ----------
+const trigramme = (s) => { const t = `  ${s} `, m = new Map(); for (let i = 0; i < t.length - 2; i++) { const k = t.slice(i, i + 3); m.set(k, (m.get(k) || 0) + 1); } return m; };
+/**
+ * Ähnlichkeit zweier BEREITS normalisierter Namen (0..1): Trigramm-Dice; enthält ein Name den anderen als ganzes Wort/Wortfolge (mind. 4 Zeichen),
+ * zählt der Längenanteil (0,5 + 0,45 × kurz/lang): „essen“ in „essen steele“ ergibt ca. 0,69 und bleibt damit unter der Annahmeschwelle 0,75 der Abbildung, ein knapper Zusatz („buchholz“ in „buchholz nord“) darüber.
+ */
+export function aehnlichkeit(a, b) {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  const ta = trigramme(a), tb = trigramme(b); let gem = 0, na = 0, nb = 0;
+  for (const [k, v] of ta) { na += v; gem += Math.min(v, tb.get(k) || 0); }
+  for (const v of tb.values()) nb += v;
+  let s = (2 * gem) / (na + nb);
+  const kurz = a.length <= b.length ? a : b, lang = a.length <= b.length ? b : a;
+  if (kurz.length >= 4 && (` ${lang} `).includes(` ${kurz} `)) s = Math.max(s, 0.5 + 0.45 * (kurz.length / lang.length));
+  return s;
 }
 

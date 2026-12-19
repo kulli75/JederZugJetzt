@@ -1,4 +1,4 @@
-// Gemeinsame Hilfen der Darstellungsmodi: Ebenensatz (hinzufügen/entfernen) und die Standard-Zugebenen (Cluster + Kapseln).
+﻿// Gemeinsame Hilfen der Darstellungsmodi: Ebenensatz (hinzufügen/entfernen) und die Standard-Zugebenen (Cluster + Kapseln).
 import {
   FELDER_ZUG, NUR_ZUEGE_MIT_WERT, STUFE_KLEIN, STUFE_ZUG, BLOOM_PUNKTE, Sync, clusterBasisRenderer, clusterLabel, kapselRenderer, zugItems,
 } from "./ebenen.js";
@@ -34,3 +34,5 @@ export function clusterEbene(satz, items, { minScale = STUFE_KLEIN, maxScale = S
 }
 
 export const startItems = (records) => zugItems(records, { typ: "alle" });
+
+

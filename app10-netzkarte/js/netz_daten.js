@@ -27,31 +27,52 @@ export function inFokus(r, f) {
 
 export const farbeAusAvg = (min) => (min == null ? "unsicher" : min * 60 < S0 ? "ok" : min * 60 < S1 ? "leicht" : "stark");
 
+// ---------- Stabile Haltpositionen ----------
+// Die Position eines Halts wird NICHT bei jedem Update neu als Schwerpunkt berechnet (sonst wandern Verbindungen und es entstehen „Sterne“):
+//   Quelle (Rang): layer 3 = Koordinaten aus dem Zug-Layer (falls vorhanden, Schalter cfg.haltKoordinatenAusLayer), haelt 2 = Median der Positionen
+//   haltender Züge, median 1 = Median aller angrenzenden Züge (geschätzt). Es wird nur aktualisiert, wenn die neue Position einen höheren Rang hat
+//   oder (gleicher/höherer Rang) mehr als 2 km abweicht.
+const haltCache = new Map(); // name → { lon, lat, rang, quelle }
+export const leereHaltCache = () => haltCache.clear();
+const RANG = { median: 1, haelt: 2, layer: 3 };
+export const median = (arr) => { const s = [...arr].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+/** @returns {{lon,lat,quelle}} stabile Position; punkte: [{lon,lat,quelle:'layer'|'haelt'|'median'}] */
+export function stabilePosition(name, punkte, cache = haltCache) {
+  let rang = 0; for (const p of punkte) rang = Math.max(rang, RANG[p.quelle]);
+  const bester = punkte.filter((p) => RANG[p.quelle] === rang);
+  const neu = { lon: median(bester.map((p) => p.lon)), lat: median(bester.map((p) => p.lat)), rang, quelle: bester[0].quelle };
+  const alt = cache.get(name);
+  if (!alt || neu.rang > alt.rang || (neu.rang === alt.rang && km(alt, neu) > 2)) { cache.set(name, neu); return neu; }
+  return alt;
+}
+
 /**
- * @returns {{ halte: Array, abschnitte: Array }}
- * halte: { key, name, lon, lat, n, avgMin|null, farbe, rang }   (n = Zahl angrenzender Züge)
+ * @returns {{ halte: Array, abschnitte: Array, posQuellen: {layer:number,haelt:number,median:number} }}
+ * halte: { key, name, lon, lat, n, avgMin|null, farbe, rang, posQuelle }   (n = Zahl angrenzender Züge)
  * abschnitte: { key, von, nach, a:{lon,lat}, b:{lon,lat}, n, avgMin|null, farbe, km }
  */
-export function baueNetz(records) {
-  const st = new Map();
+export function baueNetz(records, cache = haltCache) {
+  const st = new Map(), nutzeLayer = cfg.haltKoordinatenAusLayer !== false;
   for (const r of records) {
-    const w = /h[äa]lt/i.test(r.status || "") ? 5 : 1;
-    for (const name of [r.letzter, r.naechster]) {
+    const haelt = /h[äa]lt/i.test(r.status || "");
+    for (const [name, pos] of [[r.letzter, r.letzterPos], [r.naechster, r.naechsterPos]]) {
       if (!name) continue;
-      const e = st.get(name) || { name, sw: 0, sx: 0, sy: 0, n: 0, sd: 0, nd: 0 };
-      e.sw += w; e.sx += r.lon * w; e.sy += r.lat * w; e.n++;
+      const e = st.get(name) || { name, pts: [], n: 0, sd: 0, nd: 0 };
+      if (nutzeLayer && pos && Number.isFinite(pos.lon) && Number.isFinite(pos.lat)) e.pts.push({ lon: pos.lon, lat: pos.lat, quelle: "layer" });
+      else e.pts.push({ lon: r.lon, lat: r.lat, quelle: haelt ? "haelt" : "median" });
+      e.n++;
       if (hatWert(r)) { e.sd += r.delay; e.nd++; }
       st.set(name, e);
     }
   }
-  const halte = new Map();
+  const halte = new Map(), posQuellen = { layer: 0, haelt: 0, median: 0 };
   for (const e of st.values()) {
     if (e.n < 2) continue; // eine Schätzung aus nur einem Zug ist zu unsicher
-    const avgMin = e.nd ? e.sd / e.nd / 60 : null;
-    halte.set(e.name, { key: e.name, name: e.name, lon: e.sx / e.sw, lat: e.sy / e.sw, n: e.n, avgMin, farbe: farbeAusAvg(avgMin) });
+    const avgMin = e.nd ? e.sd / e.nd / 60 : null, p = stabilePosition(e.name, e.pts, cache);
+    posQuellen[p.quelle]++;
+    halte.set(e.name, { key: e.name, name: e.name, lon: p.lon, lat: p.lat, n: e.n, avgMin, farbe: farbeAusAvg(avgMin), posQuelle: p.quelle });
   }
   [...halte.values()].sort((a, b) => b.n - a.n).forEach((h, i) => { h.rang = i + 1; });
-
   const ab = new Map();
   for (const r of records) {
     if (!r.letzter || !r.naechster || r.letzter === r.naechster) continue;
@@ -69,7 +90,7 @@ export function baueNetz(records) {
     const avgMin = e.nd ? e.sd / e.nd / 60 : null;
     abschnitte.push({ key: e.key, von: e.von, nach: e.nach, a: { lon: e.a.lon, lat: e.a.lat }, b: { lon: e.b.lon, lat: e.b.lat }, n: e.n, avgMin, farbe: farbeAusAvg(avgMin), km: d });
   }
-  return { halte: [...halte.values()], abschnitte };
+  return { halte: [...halte.values()], abschnitte, posQuellen };
 }
 
 // ---------- Echte Netzlinien (DB_Netz) laden ----------
@@ -202,4 +223,5 @@ export async function ladeBetriebsstellen(layer, onFortschritt) {
 }
 
 export { klasse };
+
 

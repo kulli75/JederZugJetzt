@@ -5,11 +5,11 @@ import { fmtStand, ladeLive } from "./daten.js";
 import { prepareAuthentication } from "./auth.js";
 import { baueAssistent, regelChat } from "./assistent.js";
 import { baueNetz, ladeBetriebsstellen, ladeNetzGeometrie, ladeNetzlinien } from "./netz_daten.js";
-import { graphBauer } from "./netz_graph.js";
+import { berechneKomponenten, graphBauer } from "./netz_graph.js";
 import { Abbildung } from "./netz_abschnitte.js";
 import {
   basisInfo, flugZu, flugZuDeutschland, flugZuRecords, hineinZoomen, holeAnsicht, initKarte, modusListe, onZugKlick,
-  onMeldung, registriereModus, setzeAbbildung, setzeBasisNetz, setzeBottom, setzeExtra, setzeFokus, setzeModus, verfuegbareExtras, zeichne,
+  onMeldung, registriereModus, setzeAbbildung, setzeOption, setzeBasisNetz, setzeBottom, setzeExtra, setzeFokus, setzeModus, verfuegbareExtras, zeichne,
 } from "./karte_netz.js";
 import * as neon from "./modus_neon.js";
 import * as dichte from "./modus_dichte.js";
@@ -116,7 +116,7 @@ function baueModi() {
   }
 }
 async function wechsle(id) {
-  modusId = id; { const el = $("modusStatus"); if (el) el.textContent = ""; }
+  modusId = id; { const el = $("modusStatus"); if (el) el.textContent = ""; $("optBox").hidden = id !== "abschnitt"; $("modusDiag").hidden = true; }
   for (const b of $("modiBtns").children) b.setAttribute("aria-pressed", String(b.dataset.id === id));
   const info = modusListe().find((m) => m.id === id); $("modusHinweis").textContent = info?.hinweis || "";
   try { await setzeModus(id); } catch (e) { console.error("[modus]", id, e); toast("Darstellung „" + (info?.name || id) + "“ konnte nicht aktiviert werden: " + (e?.message || "Fehler")); }
@@ -187,7 +187,11 @@ async function ladeNetz() {
 }
 
 // ---------- Netzgraph im Hintergrund (für Modus „Abschnitts-Netz“) ----------
-const statusText = (t) => { const el = $("modusStatus"); if (el) el.textContent = modusId === "abschnitt" ? t : ""; };
+const statusText = (t, d) => {
+  const an = modusId === "abschnitt", el = $("modusStatus"), dg = $("modusDiag"), opt = $("optBox");
+  if (el) el.textContent = an ? t : ""; if (opt) opt.hidden = !an;
+  if (dg) { dg.hidden = !(an && d); if (an && d != null) $("modusDiagText").textContent = d; }
+};
 async function baueNetzGraph(res) {
   if (!res.layer) { setzeAbbildung({ status: "aus" }); return; }
   const diag = { quelle: res.quelle };
@@ -199,7 +203,7 @@ async function baueNetzGraph(res) {
     if (!geo.polylinien.length) throw new Error("Streckennetz liefert keine Linien");
     const b = graphBauer();
     for (let i = 0; i < geo.polylinien.length; i += 1500) { b.fuegeHinzu(geo.polylinien.slice(i, i + 1500)); fort(`Netzgraph ${Math.min(i + 1500, geo.polylinien.length)} von ${geo.polylinien.length} Linien`); await new Promise((r) => setTimeout(r, 0)); }
-    const g = b.fertig(); diag.graph = g.zahl;
+    const g = b.fertig(); diag.graph = { ...g.zahl, komponenten: berechneKomponenten(g).anzahl };
     let bst = [];
     if (res.knoten) {
       try { const r = await ladeBetriebsstellen(res.knoten, fort); bst = r.liste; diag.betriebsstellen = { ...r.zahl, felder: r.felder, ms: r.dauerMs, hinweis: r.hinweis }; }
@@ -208,7 +212,7 @@ async function baueNetzGraph(res) {
     diag.gesamtMs = Math.round(performance.now() - t0);
     console.info("[netz] Graph bereit", JSON.stringify(diag)); window.__netzDiag = diag;
     setzeAbbildung({ status: "bereit", abbildung: new Abbildung(g, bst), text: "" });
-    $("netzHinweis").textContent += ` Graph: ${g.zahl.knoten} Knoten, ${g.zahl.segmente} Kanten, ${bst.length} Betriebsstellen (${diag.gesamtMs} ms).`;
+    $("netzHinweis").textContent += ` Graph: ${g.zahl.knoten} Knoten, ${g.zahl.segmente} Kanten, ${diag.graph.komponenten} Teilnetz(e), ${bst.length} Betriebsstellen (${diag.gesamtMs} ms).`;
   } catch (e) {
     console.warn("[netz] Graph", e); diag.fehler = String(e?.message || e); window.__netzDiag = diag;
     setzeAbbildung({ status: "fehler", text: "Streckennetz nicht ladbar (" + (e?.message || "Fehler") + ")" });
@@ -230,6 +234,7 @@ async function boot() {
   $("loginBtn").addEventListener("click", () => { auth?.signOut(); location.reload(); });
   for (const m of [neon, dichte, abschnitt, hex, bewegung]) registriereModus(m);
   onMeldung(statusText);
+  $("optUnverortet").addEventListener("click", (e) => { const an = e.currentTarget.getAttribute("aria-pressed") !== "true"; e.currentTarget.setAttribute("aria-pressed", String(an)); setzeOption("zeigeUnverortet", an); });
   baueModi();
   if (!modusListe().some((m) => m.id === modusId)) modusId = "neon";
 
@@ -273,7 +278,7 @@ async function boot() {
   renderAlles();
   await wechsle(modusId); // sofort mit abgeleiteten Verbindungen sichtbar, Netzlinien folgen
   ladeNetz();
-  window.__netz = { holeAnsicht, basisInfo, wechsle, store: () => store };
+  window.__netz = { holeAnsicht, basisInfo, wechsle, store: () => store, halte: () => baueNetz(store.records).halte.map((h) => [h.name, h.lon, h.lat, h.posQuelle]) };
 
   $("kiHost").classList.add("calcite-mode-dark");
   const assistOpts = {
@@ -291,6 +296,8 @@ async function boot() {
   }, cfg.refreshS * 1000);
 }
 boot().catch((e) => { console.error(e); zeigeTor("Fehler beim Start: " + (e?.message || e)); });
+
+
 
 
 

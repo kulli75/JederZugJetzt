@@ -1,4 +1,4 @@
-// Karte „Netz“: arcgis-map (Maps SDK for JavaScript 5.2) + austauschbare Darstellungsmodi (js/modus_*.js).
+﻿// Karte „Netz“: arcgis-map (Maps SDK for JavaScript 5.2) + austauschbare Darstellungsmodi (js/modus_*.js).
 // Signaturen kompatibel zu app8-bento/js/karte.js: initKarte, zeichne(records, fokus), setzeFokus, onZugKlick, flugZu, flugZuRecords,
 // flugZuDeutschland, setzeBottom. Neu: registriereModus, setzeModus, setzeBasisNetz, holeAnsicht.
 // Modus-Schnittstelle: { info:{id,name,kurz,hinweis}, aktiviere(view, records, ctx), aktualisiere(records, fokus, ctx), deaktiviere(), klickEbenen() }
@@ -11,6 +11,8 @@ let view, M = null, aktivId = null, aktiv = null, records = [], fokus = { typ: "
 let basis = { layer: null, quelle: null, diag: null }, netzCache = { ref: null, netz: null };
 
 /** Kontext, den jeder Modus erhält. */
+export const optionen = { zeigeUnverortet: false };
+export function setzeOption(k, v) { optionen[k] = v; zeichne(records, fokus); }
 let abbZustand = { status: "aus", abbildung: null, text: "" }, meldungCb = null;
 export function setzeAbbildung(z) { abbZustand = { status: "aus", abbildung: null, text: "", ...z }; zeichne(records, fokus); }
 export const onMeldung = (cb) => { meldungCb = cb; };
@@ -23,7 +25,9 @@ const ctx = {
   /** Zustand der Netz-Abbildung: { status: "aus"|"laedt"|"bereit"|"fehler", abbildung: Abbildung|null, text } (Hintergrundaufbau durch main.js). */
   get abb() { return abbZustand; },
   /** Statusmeldung eines Modus (Anzeige im Panel). */
-  meldung(t) { meldungCb?.(t); },
+  meldung(t, d) { meldungCb?.(t, d); },
+  /** Schalter der Modi (vom Panel gesetzt). */
+  get optionen() { return optionen; },
   /** Echte Betriebsstellen (Web Map) als leuchtende Knoten oder null. */
   knotenEbene() { return basis.knoten || null; },
   basisEbene(deckkraft = 1) { if (!basis.layer) return null; basis.layer.opacity = deckkraft; return basis.layer; },
@@ -139,3 +143,4 @@ export async function flugZuRecords(recs) {
   const dx = Math.max((x1 - x0) * 0.25, 0.08), dy = Math.max((y1 - y0) * 0.25, 0.05);
   await safe(view.goTo(new M.Extent({ xmin: x0 - dx, xmax: x1 + dx, ymin: y0 - dy, ymax: y1 + dy, spatialReference: { wkid: 4326 } }), { duration: 1400, easing: "ease-in-out" }));
 }
+
